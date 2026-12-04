@@ -1,21 +1,32 @@
 using System.Reflection;
 
-return Run(args, Console.Out, Console.Error);
+namespace Fatia.Cli;
 
-static int Run(string[] arguments, TextWriter output, TextWriter error)
+internal static class CliProgram
 {
-    if (arguments is [] or ["--help"] or ["-h"])
-    {
-        output.WriteLine("Usage: fatia [--help | --version]");
-        return 0;
-    }
+    private static Task<int> Main(string[] args) => RunAsync(args, Console.Out, Console.Error);
 
-    if (arguments is ["--version"])
+    internal static async Task<int> RunAsync(string[] arguments, TextWriter output, TextWriter error,
+        CancellationToken cancellationToken = default)
     {
-        output.WriteLine(Assembly.GetExecutingAssembly().GetName().Version);
-        return 0;
-    }
+        if (arguments is [] or ["--help"] or ["-h"])
+        {
+            output.WriteLine("Usage: fatia [--help | --version | eval [--help]]");
+            return 0;
+        }
 
-    error.WriteLine("Unknown arguments. Use --help for usage.");
-    return 2;
+        if (arguments is ["--version"])
+        {
+            output.WriteLine(Assembly.GetExecutingAssembly().GetName().Version);
+            return 0;
+        }
+
+        if (arguments is ["eval", ..])
+        {
+            return await EvaluationCommand.RunAsync(arguments[1..], output, error, cancellationToken).ConfigureAwait(false);
+        }
+
+        error.WriteLine("Unknown arguments. Use --help for usage.");
+        return 2;
+    }
 }

@@ -1,0 +1,117 @@
+using System.Collections.ObjectModel;
+using System.Globalization;
+using System.Text;
+
+namespace Fatia.Evaluation;
+
+/// <summary>Reads TREC whitespace-delimited relevance judgments and scored runs.</summary>
+public static class TrecReader
+{
+    public static IReadOnlyDictionary<string, IReadOnlyDictionary<string, int>> ReadQrels(TextReader reader)
+    {
+        var topics = new Dictionary<string, Dictionary<string, int>>(StringComparer.Ordinal);
+        foreach ((string[] fields, int line) in ReadRows(reader, 4))
+        {
+            if (!int.TryParse(fields[3], NumberStyles.Integer, CultureInfo.InvariantCulture, out int grade))
+            {
+                throw InvalidLine(line, "Expected a 32-bit integer relevance grade.");
+            }
+
+            if (!GetTopic(topics, fields[0]).TryAdd(fields[2], grade))
+            {
+                throw InvalidLine(line, "Duplicate document ID for this query.");
+            }
+        }
+
+        return new ReadOnlyDictionary<string, IReadOnlyDictionary<string, int>>(topics.ToDictionary(
+            entry => entry.Key, entry => (IReadOnlyDictionary<string, int>)new ReadOnlyDictionary<string, int>(entry.Value),
+            StringComparer.Ordinal));
+    }
+
+    public static IReadOnlyDictionary<string, IReadOnlyList<string>> ReadRun(TextReader reader)
+    {
+        var topics = new Dictionary<string, Dictionary<string, double>>(StringComparer.Ordinal);
+        foreach ((string[] fields, int line) in ReadRows(reader, 6))
+        {
+            if (!double.TryParse(fields[4], NumberStyles.Float, CultureInfo.InvariantCulture, out double score)
+                || !double.IsFinite(score))
+            {
+                throw InvalidLine(line, "Expected a finite invariant-culture score.");
+            }
+
+            if (!GetTopic(topics, fields[0]).TryAdd(fields[2], score))
+            {
+                throw InvalidLine(line, "Duplicate document ID for this query.");
+            }
+        }
+
+        return new ReadOnlyDictionary<string, IReadOnlyList<string>>(topics.ToDictionary(entry => entry.Key,
+            entry => (IReadOnlyList<string>)Array.AsReadOnly(entry.Value.OrderByDescending(pair => pair.Value)
+                .ThenByDescending(pair => pair.Key, Utf8Order.Instance).Select(pair => pair.Key).ToArray()),
+            StringComparer.Ordinal));
+    }
+
+    private static Dictionary<string, T> GetTopic<T>(Dictionary<string, Dictionary<string, T>> topics, string id)
+    {
+        if (!topics.TryGetValue(id, out var documents))
+        {
+            documents = new Dictionary<string, T>(StringComparer.Ordinal);
+            topics.Add(id, documents);
+        }
+
+        return documents;
+    }
+
+    private static IEnumerable<(string[] Fields, int Line)> ReadRows(TextReader reader, int fieldCount)
+    {
+        ArgumentNullException.ThrowIfNull(reader);
+        int number = 0;
+        while (reader.ReadLine() is string line)
+        {
+            number++;
+            string trimmed = line.TrimStart();
+            if (trimmed.Length == 0 || trimmed.StartsWith('#'))
+            {
+                continue;
+            }
+
+            string[] fields = trimmed.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries);
+            if (fields.Length != fieldCount)
+            {
+                throw InvalidLine(number, $"Expected {fieldCount} whitespace-separated fields.");
+            }
+
+            yield return (fields, number);
+        }
+    }
+
+    private static FormatException InvalidLine(int number, string reason) =>
+        new(FormattableString.Invariant($"Invalid TREC line {number}. {reason}"));
+
+    private sealed class Utf8Order : Comparer<string>
+    {
+        internal static Utf8Order Instance { get; } = new();
+
+        public override int Compare(string? x, string? y)
+        {
+            // UTF-8 byte order is code point order. UTF-16 ordinal order differs around surrogate pairs.
+            var left = x.AsSpan().EnumerateRunes();
+            var right = y.AsSpan().EnumerateRunes();
+            while (left.MoveNext())
+            {
+                if (!right.MoveNext())
+                {
+                    return 1;
+                }
+
+                int order = left.Current.Value.CompareTo(right.Current.Value);
+                if (order != 0)
+                {
+                    return order;
+                }
+            }
+
+            return right.MoveNext() ? -1 : StringComparer.Ordinal.Compare(x, y);
+        }
+    }
+}

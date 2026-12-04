@@ -5,5 +5,8 @@
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="../Fatia/Fatia.csproj" />
+    <InternalsVisibleTo Include="Fatia.Tests" />
+    <None Include="../../data/evaluation/synthetic.json;../../data/evaluation/synthetic.qrels;../../data/evaluation/baseline.json"
+          Link="evaluation/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>

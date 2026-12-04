@@ -11,3 +11,6 @@
 - Added versioned SHA-256-checked lexical snapshots, stemmer reference vocabularies, and score comparisons against Lucene.Net 4.8.
 - Added exact SIMD vector retrieval with parallel top-k and seeded HNSW with filtering, tombstones, compaction, and SHA-256-checked snapshots.
 - Added int8 scalar quantisation with synthetic recall@10 gates and async semantic chunking with Microsoft.Extensions.AI embeddings.
+- Added weighted RRF and min-max or z-score fusion, hybrid retrieval over BM25 and exact or HNSW vectors, and optional reranking with per-stage scores.
+- Added TREC evaluation metrics, a seeded synthetic dataset, and the `fatia eval` CLI with a baseline gate in CI.
+- Added batched cached embeddings and a typed in-memory Microsoft.Extensions.VectorData collection.

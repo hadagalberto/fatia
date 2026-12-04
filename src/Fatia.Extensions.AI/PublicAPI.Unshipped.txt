@@ -1,4 +1,15 @@
 #nullable enable
+Fatia.Extensions.AI.CachedEmbeddings
+Fatia.Extensions.AI.CachedEmbeddings.CachedEmbeddings(Microsoft.Extensions.AI.IEmbeddingGenerator<string!, Microsoft.Extensions.AI.Embedding<float>!>! generator, int dimensions, int batchSize = 32, int capacity = 1024) -> void
+Fatia.Extensions.AI.CachedEmbeddings.Dimensions.get -> int
+Fatia.Extensions.AI.CachedEmbeddings.GenerateAsync(System.Collections.Generic.IReadOnlyList<string!>! inputs, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<System.Collections.Generic.IReadOnlyList<System.ReadOnlyMemory<float>>!>!
+Fatia.Extensions.AI.InMemoryVectorField<TRecord>
+Fatia.Extensions.AI.InMemoryVectorField<TRecord>.Dimensions.get -> int
+Fatia.Extensions.AI.InMemoryVectorField<TRecord>.InMemoryVectorField(string! name, int dimensions, System.Func<TRecord!, System.ReadOnlyMemory<float>>! getVector, System.Action<TRecord!, System.ReadOnlyMemory<float>>! setVector, Fatia.Vectors.VectorMetric metric = Fatia.Vectors.VectorMetric.Cosine, Fatia.Extensions.AI.CachedEmbeddings? embeddings = null) -> void
+Fatia.Extensions.AI.InMemoryVectorField<TRecord>.Metric.get -> Fatia.Vectors.VectorMetric
+Fatia.Extensions.AI.InMemoryVectorField<TRecord>.Name.get -> string!
+Fatia.Extensions.AI.InMemoryVectorStoreCollection<TKey, TRecord>
+Fatia.Extensions.AI.InMemoryVectorStoreCollection<TKey, TRecord>.InMemoryVectorStoreCollection(string! name, System.Func<TRecord!, TKey>! keySelector, System.Func<TRecord!, TRecord!>! cloneRecord, System.Collections.Generic.IEnumerable<Fatia.Extensions.AI.InMemoryVectorField<TRecord!>!>! vectorFields) -> void
 Fatia.Extensions.AI.SemanticChunker
 Fatia.Extensions.AI.SemanticChunker.SemanticChunker(Microsoft.Extensions.AI.IEmbeddingGenerator<string!, Microsoft.Extensions.AI.Embedding<float>!>! generator, Fatia.Extensions.AI.SemanticChunkerOptions? semanticOptions = null, Fatia.SentenceLanguage language = Fatia.SentenceLanguage.English) -> void
 Fatia.Extensions.AI.SemanticChunker.SplitAsync(string! text, Fatia.ChunkOptions! options, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<System.Collections.Generic.IReadOnlyList<Fatia.Chunk!>!>!
@@ -12,3 +23,16 @@ Fatia.Extensions.AI.SemanticThreshold
 Fatia.Extensions.AI.SemanticThreshold.Gradient = 2 -> Fatia.Extensions.AI.SemanticThreshold
 Fatia.Extensions.AI.SemanticThreshold.Percentile = 0 -> Fatia.Extensions.AI.SemanticThreshold
 Fatia.Extensions.AI.SemanticThreshold.StandardDeviation = 1 -> Fatia.Extensions.AI.SemanticThreshold
+override Fatia.Extensions.AI.InMemoryVectorStoreCollection<TKey, TRecord>.CollectionExistsAsync(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<bool>!
+override Fatia.Extensions.AI.InMemoryVectorStoreCollection<TKey, TRecord>.DeleteAsync(System.Collections.Generic.IEnumerable<TKey>! keys, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!
+override Fatia.Extensions.AI.InMemoryVectorStoreCollection<TKey, TRecord>.DeleteAsync(TKey key, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!
+override Fatia.Extensions.AI.InMemoryVectorStoreCollection<TKey, TRecord>.EnsureCollectionDeletedAsync(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!
+override Fatia.Extensions.AI.InMemoryVectorStoreCollection<TKey, TRecord>.EnsureCollectionExistsAsync(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!
+override Fatia.Extensions.AI.InMemoryVectorStoreCollection<TKey, TRecord>.GetAsync(System.Collections.Generic.IEnumerable<TKey>! keys, Microsoft.Extensions.VectorData.RecordRetrievalOptions? options = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Collections.Generic.IAsyncEnumerable<TRecord!>!
+override Fatia.Extensions.AI.InMemoryVectorStoreCollection<TKey, TRecord>.GetAsync(System.Linq.Expressions.Expression<System.Func<TRecord!, bool>!>! filter, int top, Microsoft.Extensions.VectorData.FilteredRecordRetrievalOptions<TRecord!>? options = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Collections.Generic.IAsyncEnumerable<TRecord!>!
+override Fatia.Extensions.AI.InMemoryVectorStoreCollection<TKey, TRecord>.GetAsync(TKey key, Microsoft.Extensions.VectorData.RecordRetrievalOptions? options = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<TRecord?>!
+override Fatia.Extensions.AI.InMemoryVectorStoreCollection<TKey, TRecord>.GetService(System.Type! serviceType, object? serviceKey = null) -> object?
+override Fatia.Extensions.AI.InMemoryVectorStoreCollection<TKey, TRecord>.Name.get -> string!
+override Fatia.Extensions.AI.InMemoryVectorStoreCollection<TKey, TRecord>.SearchAsync<TInput>(TInput searchValue, int top, Microsoft.Extensions.VectorData.VectorSearchOptions<TRecord!>? options = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Collections.Generic.IAsyncEnumerable<Microsoft.Extensions.VectorData.VectorSearchResult<TRecord!>!>!
+override Fatia.Extensions.AI.InMemoryVectorStoreCollection<TKey, TRecord>.UpsertAsync(System.Collections.Generic.IEnumerable<TRecord!>! records, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!
+override Fatia.Extensions.AI.InMemoryVectorStoreCollection<TKey, TRecord>.UpsertAsync(TRecord! record, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!

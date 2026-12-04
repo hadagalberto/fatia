@@ -34,6 +34,53 @@ Fatia.CodeLanguage.Go = 4 -> Fatia.CodeLanguage
 Fatia.CodeLanguage.Java = 3 -> Fatia.CodeLanguage
 Fatia.CodeLanguage.Python = 1 -> Fatia.CodeLanguage
 Fatia.CodeLanguage.TypeScript = 2 -> Fatia.CodeLanguage
+Fatia.Evaluation.EvaluationMetrics
+Fatia.Evaluation.EvaluationMetrics.Cutoff.get -> int
+Fatia.Evaluation.EvaluationMetrics.HitRate.get -> double
+Fatia.Evaluation.EvaluationMetrics.Map.get -> double
+Fatia.Evaluation.EvaluationMetrics.Mrr.get -> double
+Fatia.Evaluation.EvaluationMetrics.NdcgExponential.get -> double
+Fatia.Evaluation.EvaluationMetrics.NdcgLinear.get -> double
+Fatia.Evaluation.EvaluationMetrics.Precision.get -> double
+Fatia.Evaluation.EvaluationMetrics.QueryCount.get -> int
+Fatia.Evaluation.EvaluationMetrics.Recall.get -> double
+Fatia.Evaluation.RetrievalMetrics
+Fatia.Evaluation.TrecReader
+Fatia.Hybrid.Fusion
+Fatia.Hybrid.FusionMethod
+Fatia.Hybrid.FusionMethod.MinMax = 1 -> Fatia.Hybrid.FusionMethod
+Fatia.Hybrid.FusionMethod.ReciprocalRank = 0 -> Fatia.Hybrid.FusionMethod
+Fatia.Hybrid.FusionMethod.ZScore = 2 -> Fatia.Hybrid.FusionMethod
+Fatia.Hybrid.HybridHit
+Fatia.Hybrid.HybridHit.FusedScore.get -> double
+Fatia.Hybrid.HybridHit.Id.get -> string!
+Fatia.Hybrid.HybridHit.LexicalRank.get -> int?
+Fatia.Hybrid.HybridHit.LexicalScore.get -> double?
+Fatia.Hybrid.HybridHit.RerankerScore.get -> double?
+Fatia.Hybrid.HybridHit.VectorRank.get -> int?
+Fatia.Hybrid.HybridHit.VectorScore.get -> double?
+Fatia.Hybrid.HybridOptions
+Fatia.Hybrid.HybridOptions.HybridOptions(Fatia.Hybrid.FusionMethod method = Fatia.Hybrid.FusionMethod.ReciprocalRank, int lexicalLimit = 50, int vectorLimit = 50, double lexicalWeight = 0.5, int rankConstant = 60, int rerankLimit = 50) -> void
+Fatia.Hybrid.HybridOptions.LexicalLimit.get -> int
+Fatia.Hybrid.HybridOptions.LexicalWeight.get -> double
+Fatia.Hybrid.HybridOptions.Method.get -> Fatia.Hybrid.FusionMethod
+Fatia.Hybrid.HybridOptions.RankConstant.get -> int
+Fatia.Hybrid.HybridOptions.RerankLimit.get -> int
+Fatia.Hybrid.HybridOptions.VectorLimit.get -> int
+Fatia.Hybrid.HybridRetriever
+Fatia.Hybrid.HybridRetriever.HybridRetriever(Fatia.Lexical.LexicalIndex! lexical, Fatia.Vectors.ExactVectorIndex! vectors, Fatia.Hybrid.IReranker? reranker = null) -> void
+Fatia.Hybrid.HybridRetriever.SearchAsync(string! query, System.ReadOnlyMemory<float> queryVector, int limit = 10, Fatia.Hybrid.HybridOptions? options = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<System.Collections.Generic.IReadOnlyList<Fatia.Hybrid.HybridHit!>!>!
+Fatia.Hybrid.IReranker
+Fatia.Hybrid.IReranker.RerankAsync(string! query, System.Collections.Generic.IReadOnlyList<Fatia.Hybrid.HybridHit!>! candidates, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<System.Collections.Generic.IReadOnlyList<Fatia.Hybrid.ScoredDocument>!>
+Fatia.Hybrid.ScoredDocument
+Fatia.Hybrid.ScoredDocument.Deconstruct(out string! Id, out double Score) -> void
+Fatia.Hybrid.ScoredDocument.Equals(Fatia.Hybrid.ScoredDocument other) -> bool
+Fatia.Hybrid.ScoredDocument.Id.get -> string!
+Fatia.Hybrid.ScoredDocument.Id.init -> void
+Fatia.Hybrid.ScoredDocument.Score.get -> double
+Fatia.Hybrid.ScoredDocument.Score.init -> void
+Fatia.Hybrid.ScoredDocument.ScoredDocument() -> void
+Fatia.Hybrid.ScoredDocument.ScoredDocument(string! Id, double Score) -> void
 Fatia.IChunker
 Fatia.IChunker.Split(string! text, Fatia.ChunkOptions! options) -> System.Collections.Generic.IReadOnlyList<Fatia.Chunk!>!
 Fatia.ILengthFunction
@@ -94,7 +141,18 @@ Fatia.SentenceChunker.Split(string! text, Fatia.ChunkOptions! options) -> System
 Fatia.SentenceLanguage
 Fatia.SentenceLanguage.English = 0 -> Fatia.SentenceLanguage
 Fatia.SentenceLanguage.Portuguese = 1 -> Fatia.SentenceLanguage
+override Fatia.Hybrid.ScoredDocument.GetHashCode() -> int
+static Fatia.Evaluation.RetrievalMetrics.Evaluate(System.Collections.Generic.IReadOnlyDictionary<string!, System.Collections.Generic.IReadOnlyDictionary<string!, int>!>! qrels, System.Collections.Generic.IReadOnlyDictionary<string!, System.Collections.Generic.IReadOnlyList<string!>!>! run, int cutoff) -> Fatia.Evaluation.EvaluationMetrics!
+static Fatia.Evaluation.TrecReader.ReadQrels(System.IO.TextReader! reader) -> System.Collections.Generic.IReadOnlyDictionary<string!, System.Collections.Generic.IReadOnlyDictionary<string!, int>!>!
+static Fatia.Evaluation.TrecReader.ReadRun(System.IO.TextReader! reader) -> System.Collections.Generic.IReadOnlyDictionary<string!, System.Collections.Generic.IReadOnlyList<string!>!>!
+static Fatia.Hybrid.Fusion.ConvexCombination(System.Collections.Generic.IReadOnlyList<Fatia.Hybrid.ScoredDocument>! lexical, System.Collections.Generic.IReadOnlyList<Fatia.Hybrid.ScoredDocument>! vectors, Fatia.Hybrid.FusionMethod normalization = Fatia.Hybrid.FusionMethod.MinMax, double lexicalWeight = 0.5, bool vectorScoresAreDistances = false) -> System.Collections.Generic.IReadOnlyList<Fatia.Hybrid.HybridHit!>!
+static Fatia.Hybrid.Fusion.ReciprocalRank(System.Collections.Generic.IReadOnlyList<Fatia.Hybrid.ScoredDocument>! lexical, System.Collections.Generic.IReadOnlyList<Fatia.Hybrid.ScoredDocument>! vectors, int rankConstant = 60, double lexicalWeight = 1, double vectorWeight = 1) -> System.Collections.Generic.IReadOnlyList<Fatia.Hybrid.HybridHit!>!
+static Fatia.Hybrid.HybridRetriever.WithHnsw(Fatia.Lexical.LexicalIndex! lexical, Fatia.Vectors.HnswIndex! vectors, Fatia.Hybrid.IReranker? reranker = null) -> Fatia.Hybrid.HybridRetriever!
+static Fatia.Hybrid.ScoredDocument.operator !=(Fatia.Hybrid.ScoredDocument left, Fatia.Hybrid.ScoredDocument right) -> bool
+static Fatia.Hybrid.ScoredDocument.operator ==(Fatia.Hybrid.ScoredDocument left, Fatia.Hybrid.ScoredDocument right) -> bool
 static Fatia.LengthFunctions.Characters.get -> Fatia.ILengthFunction!
 static Fatia.LengthFunctions.Tokens(string! encoding) -> Fatia.ILengthFunction!
 static Fatia.LengthFunctions.Words.get -> Fatia.ILengthFunction!
 static Fatia.Lexical.LexicalIndex.Load(System.IO.Stream! source) -> Fatia.Lexical.LexicalIndex!
+~override Fatia.Hybrid.ScoredDocument.Equals(object obj) -> bool
+~override Fatia.Hybrid.ScoredDocument.ToString() -> string

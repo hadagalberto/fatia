@@ -29,6 +29,8 @@ jobs:
         run: dotnet build -warnaserror -c Release
       - name: Check formatting
         run: dotnet format --verify-no-changes --no-restore
+      - name: Gate hybrid retrieval metrics
+        run: dotnet run --project src/Fatia.Cli -c Release --no-build -- eval --baseline data/evaluation/baseline.json
       - name: Test with sentence, vector recall and line coverage gates
         run: >-
           dotnet test -c Release --no-build

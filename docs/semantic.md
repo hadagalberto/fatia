@@ -2,6 +2,8 @@
 
 `Fatia.Extensions.AI` uses the pinned `Microsoft.Extensions.AI.Abstractions` package to accept a caller-supplied [IEmbeddingGenerator](https://learn.microsoft.com/en-us/dotnet/api/microsoft.extensions.ai.iembeddinggenerator-2). This lets the same chunker use a local model, a hosted provider, or a deterministic fake. The caller owns the generator and its lifetime.
 
+For other uses of your generator, see the [embedding cache and VectorData collection guide](extensions-ai.md).
+
 The chunker finds English or Portuguese sentences and embeds a source window around each sentence. The default window includes one neighbor before and after, clipped at the document's edges. Set `windowRadius: 0` to embed sentences individually. The default batch size is 32 windows. The chunker requires one finite, nonzero, fixed-dimension embedding per input in input order. Empty and single-sentence inputs require no embeddings. `SplitAsync` passes the cancellation token to the generator.
 
 Each gap is one minus the cosine similarity of consecutive windows. A break requires a positive value strictly greater than the chosen threshold.

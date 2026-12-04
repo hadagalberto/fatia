@@ -21,4 +21,6 @@ Use the [chunking guide](docs/chunking.md) for length budgets and source metadat
 
 The [vector retrieval guide](docs/vectors.md) covers exact SIMD search, HNSW, and int8 recall measurements in `Fatia.Vectors`. The [semantic chunking guide](docs/semantic.md) shows how to split documents by topic using your embedding generator with `Fatia.Extensions.AI`.
 
+The [hybrid retrieval guide](docs/hybrid.md) combines BM25 and vectors with fusion and optional reranking. The [evaluation guide](docs/evaluation.md) covers TREC inputs, metrics, and the `fatia eval` CLI. The [Microsoft.Extensions.AI and VectorData guide](docs/extensions-ai.md) covers cached embeddings and in-memory collections.
+
 [Leia em português](README.pt-BR.md).

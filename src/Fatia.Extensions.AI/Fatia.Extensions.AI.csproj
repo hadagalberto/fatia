@@ -1,6 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
-    <Description>Semantic sentence chunking with Microsoft.Extensions.AI embeddings for .NET.</Description>
+    <Description>Semantic chunking, cached embeddings and in-memory vector storage for .NET.</Description>
     <PackageReadmeFile>semantic.md</PackageReadmeFile>
     <IncludeSymbols>true</IncludeSymbols>
     <SymbolPackageFormat>snupkg</SymbolPackageFormat>
@@ -8,7 +8,10 @@
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="Microsoft.Extensions.AI.Abstractions" />
+    <PackageReference Include="Microsoft.Extensions.VectorData.Abstractions" />
     <ProjectReference Include="../Fatia/Fatia.csproj" />
+    <ProjectReference Include="../Fatia.Vectors/Fatia.Vectors.csproj" />
     <None Include="../../docs/semantic.md" Pack="true" PackagePath="/" />
+    <None Include="../../docs/extensions-ai.md" Pack="true" PackagePath="/" />
   </ItemGroup>
 </Project>
