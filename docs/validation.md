@@ -4,6 +4,8 @@ Use the .NET 10 SDK. Run `dotnet build -warnaserror -c Release`, `dotnet test -c
 
 Coverlet enforces at least 90% line coverage **per assembly** for the three libraries and the CLI. The test run also gates sentence precision and recall and HNSW recall@10. CI runs the hybrid evaluation baseline separately. [Coverlet.MTP integration](https://github.com/coverlet-coverage/coverlet/blob/master/Documentation/Coverlet.MTP.Integration.md), [CI workflow](../.github/workflows/ci.yml)
 
+FsCheck properties feed arbitrary text to the TREC readers, queries, and every splitter with character, word, and both token budgets, and feed arbitrary bytes and checksum-resealed mutations of valid snapshots to both loaders. Only the documented exception types may escape, and every accepted snapshot must support search, mutation, and saving.
+
 Roslyn compiles and executes each C# sample in both READMEs and the guides with nullable analysis and compiler warnings as errors. A fenced sample uses `csharp` followed by its hand-derived `text` output. The evaluation guide's `sh` sample runs the built CLI in a subprocess with a timeout and bounded output. Tests compare complete output with the adjacent `text` block.
 
 Each library has a `PublicAPI.Shipped.txt` baseline for its current signatures. New signatures belong in the respective `PublicAPI.Unshipped.txt`. PublicApiAnalyzers fails on unlisted APIs and declarations that no longer exist. The initial baseline establishes a compatibility reference for this repository's packages.

@@ -24,3 +24,4 @@
 - Strengthened the Lucene.Net BM25 differential to every match of 60 queries over a seeded 300-document corpus for four `(k1, b)` pairs, using exact-length norms and a 10⁻⁵ relative tolerance.
 - Added HNSW recall@10 gates on uniform random vectors for unfiltered, allowlisted, tombstoned, and compacted search at default graph settings.
 - Fixed Setext heading labels that included preceding link reference definitions (CommonMark example 215); Markdown tests now cover all 652 CommonMark 0.31.2 examples.
+- Added property tests that arbitrary and resealed snapshot bytes, TREC text, queries, and splitter inputs raise only documented exception types.
