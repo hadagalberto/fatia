@@ -192,14 +192,19 @@ public sealed class SentenceTests(ITestOutputHelper output)
     }
 
     [Theory]
-    [InlineData(SentenceLanguage.English, 16, 16)]
-    [InlineData(SentenceLanguage.Portuguese, 16, 17)]
-    public void HeldOutBoundariesAreScored(SentenceLanguage language, int excerpts, int boundaryCount)
+    // The single measured run on the held-out excerpts. English misses "two dogs. 3 cats" and splits
+    // after "J.", "R." and "Mt."; Portuguese splits after "R." and "Cia.". Same rules as above.
+    [InlineData(SentenceLanguage.English, 16, 16, 15, 3)]
+    [InlineData(SentenceLanguage.Portuguese, 16, 17, 17, 2)]
+    public void HeldOutBoundariesMeetTheMeasuredBaseline(SentenceLanguage language, int excerpts, int boundaryCount,
+        int minimumCorrect, int maximumFalse)
     {
         Assert.Equal(excerpts, HeldOut.Count(row => row.Language == language));
         var (matches, predicted, expected) = Score(HeldOut, language);
         Assert.Equal(boundaryCount, expected);
         Report("Held-out", language, matches, predicted, expected);
+        Assert.True(matches >= minimumCorrect, $"{matches} correct boundaries, at least {minimumCorrect} required.");
+        Assert.True(predicted - matches <= maximumFalse, $"{predicted - matches} false boundaries, at most {maximumFalse} allowed.");
     }
 
     private static (int Matches, int Predicted, int Expected) Score(

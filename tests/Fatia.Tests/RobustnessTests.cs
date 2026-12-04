@@ -4,6 +4,7 @@ using System.Security.Cryptography;
 using Fatia.Evaluation;
 using Fatia.Lexical;
 using Fatia.Vectors;
+using FsCheck;
 using FsCheck.Xunit;
 
 namespace Fatia.Tests;
@@ -17,8 +18,10 @@ public sealed class RobustnessTests
     private static readonly byte[] Int8GraphImage = CreateGraphImage(useInt8: true);
 
     [Property(MaxTest = 300)]
-    public void ResealedSnapshotMutationsFailOnlyWithInvalidDataException(int seed)
+    public void ResealedSnapshotMutationsFailOnlyWithInvalidDataException(DoNotSize<int> generatedSeed)
     {
+        // DoNotSize spans the whole int range. A sized int stays within about [-100, 100].
+        int seed = generatedSeed.Item;
         // The checksum is recomputed after mutation so the structural decoder, not the digest, must reject it.
         var random = new Random(seed);
         foreach (var (image, lexical) in new[] { (LexicalImage, true), (FloatGraphImage, false), (Int8GraphImage, false) })
@@ -93,8 +96,10 @@ public sealed class RobustnessTests
     }
 
     [Property(MaxTest = 300)]
-    public void ArbitraryTextIsParsedOrRejectedWithDocumentedExceptions(int seed)
+    public void ArbitraryTextIsParsedOrRejectedWithDocumentedExceptions(DoNotSize<int> generatedSeed)
     {
+        // DoNotSize spans the whole int range. A sized int stays within about [-100, 100].
+        int seed = generatedSeed.Item;
         string text = RandomText(new Random(seed), 160);
         AssertOnly<FormatException>(() => TrecReader.ReadQrels(new StringReader(text)));
         AssertOnly<FormatException>(() => TrecReader.ReadRun(new StringReader(text)));
@@ -106,8 +111,10 @@ public sealed class RobustnessTests
     }
 
     [Property(MaxTest = 120)]
-    public void EverySplitterKeepsExactSlicesAndMeasuredBudgetsForEveryLengthFunction(int seed)
+    public void EverySplitterKeepsExactSlicesAndMeasuredBudgetsForEveryLengthFunction(DoNotSize<int> generatedSeed)
     {
+        // DoNotSize spans the whole int range. A sized int stays within about [-100, 100].
+        int seed = generatedSeed.Item;
         var random = new Random(seed);
         string source = RandomText(random, 120);
         IChunker[] chunkers =

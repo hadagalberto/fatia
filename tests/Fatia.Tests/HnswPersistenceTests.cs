@@ -2,6 +2,7 @@ using System.Buffers.Binary;
 using System.Security.Cryptography;
 using System.Text;
 using Fatia.Vectors;
+using FsCheck;
 using FsCheck.Xunit;
 
 namespace Fatia.Tests;
@@ -44,8 +45,10 @@ public sealed class HnswPersistenceTests
     }
 
     [Property(MaxTest = 60)]
-    public bool RoundTripPreservesLiveIdsAndEuclideanDistances(int seed)
+    public bool RoundTripPreservesLiveIdsAndEuclideanDistances(DoNotSize<int> generatedSeed)
     {
+        // DoNotSize spans the whole int range. A sized int stays within about [-100, 100].
+        int seed = generatedSeed.Item;
         var random = new Random(seed);
         var graph = new HnswIndex(1, VectorMetric.L2, new HnswOptions(seed: seed));
         var expected = new List<(string Id, double Score)>();

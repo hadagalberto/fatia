@@ -1,5 +1,6 @@
 using System.IO.Compression;
 using Fatia.Lexical;
+using FsCheck;
 using FsCheck.Xunit;
 
 namespace Fatia.Tests;
@@ -31,8 +32,10 @@ public sealed class AnalyzerTests
     }
 
     [Property(MaxTest = 100)]
-    public bool ArbitraryUtf16YieldsNonemptyTermsWithIncreasingPositions(int seed)
+    public bool ArbitraryUtf16YieldsNonemptyTermsWithIncreasingPositions(DoNotSize<int> generatedSeed)
     {
+        // DoNotSize spans the whole int range. A sized int stays within about [-100, 100].
+        int seed = generatedSeed.Item;
         // Sample raw UTF-16 code units so malformed pairs are exercised alongside Unicode text.
         var random = new Random(seed);
         string text = new(Enumerable.Range(0, 128).Select(_ => (char)random.Next(0x10000)).ToArray());

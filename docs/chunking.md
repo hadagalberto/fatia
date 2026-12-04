@@ -19,16 +19,18 @@ The sentence splitter groups whole sentences when they fit and falls back to the
 
 A period ends a sentence unless the next word starts in lowercase, an alphabetic word is followed by a number (`Fig. 3`, `vol. 2`, `No. 7`), the word is a listed title or abbreviation (`Dr.`, `St.`, `Sra.`, `Av.`, `e.g.`), the word is an uppercase dotted initialism (`U.S.A.`), or the number starts a numbered list item. Question and exclamation marks end a sentence unless a closing quote or parenthesis is followed by a lowercase word. Ellipses end a sentence before an uppercase word.
 
-The CI gate compares internal source offsets with two hand-annotated synthetic corpora. Document ends are excluded from both precision (correct predictions divided by predicted boundaries) and recall (correct predictions divided by annotated boundaries). The development corpus was written alongside the splitter and must stay at 100%. The held-out corpus was annotated before the splitter was run on it and is never edited to match the output. Its measured counts are floors that may only improve.
+The CI gate compares internal source offsets with three hand-annotated synthetic corpora. Document ends are excluded from both precision (correct predictions divided by predicted boundaries) and recall (correct predictions divided by annotated boundaries). The development corpus was written alongside the splitter and must stay at 100%. The regression corpus was written during the December 2026 review. The original splitter was probed on part of it, and the current rules were developed against all of it, so its scores are not an unbiased estimate. The held-out corpus was written after those rules and committed before the splitter was run on it. Its numbers come from that single run. The regression and held-out counts are floors that may only improve, and neither corpus is edited to match the output.
 
 | Corpus | Language | Excerpts | Internal boundaries | Precision | Recall |
 | --- | --- | ---: | ---: | ---: | ---: |
 | Development | English | 14 | 17 | 17/17 (100%) | 17/17 (100%) |
 | Development | Portuguese | 12 | 15 | 15/15 (100%) | 15/15 (100%) |
-| Held-out | English | 41 | 42 | 42/43 (97.7%) | 42/42 (100%) |
-| Held-out | Portuguese | 40 | 41 | 41/42 (97.6%) | 41/41 (100%) |
+| Regression | English | 41 | 42 | 42/43 (97.7%) | 42/42 (100%) |
+| Regression | Portuguese | 40 | 41 | 41/42 (97.6%) | 41/41 (100%) |
+| Held-out | English | 16 | 16 | 15/18 (83.3%) | 15/16 (93.8%) |
+| Held-out | Portuguese | 16 | 17 | 17/19 (89.5%) | 17/17 (100%) |
 
-Before the rules for lowercase continuations and numbered references were added, the held-out precision was 41/51 (80.4%) for English and 41/55 (74.5%) for Portuguese, with English recall at 41/42. The remaining false boundaries follow single-letter initials (`A. Lincoln`, `S. Paulo`). Treating every capital letter and period as an initial would instead miss sentence ends such as `Plan A.` and `Anexo I.`, so the splitter does not.
+Before the rules for lowercase continuations and numbered references were added, the regression precision was 41/51 (80.4%) for English and 41/55 (74.5%) for Portuguese, with English recall at 41/42. Most remaining false boundaries follow single-letter initials (`A. Lincoln`, `J. R. Tolkien`, `S. Paulo`, `R. Augusta`) or abbreviations missing from the lists (`Mt.`, `Cia.`). Treating every capital letter and period as an initial would instead miss sentence ends such as `Plan A.` and `Anexo I.`, so the splitter does not. Because a word followed by a number is treated as a reference, a sentence that starts with a digit after an alphabetic word is merged with the previous one (`two dogs. 3 cats`).
 
 The corpora exercise honorifics, abbreviations, initials, units, decimals, lists, ellipses, quotes, and paragraph breaks. The results describe these corpora. Ambiguous abbreviations, initials, sentences that start in lowercase, missing whitespace after punctuation, and unconventional line breaks can produce false or missed boundaries.
 

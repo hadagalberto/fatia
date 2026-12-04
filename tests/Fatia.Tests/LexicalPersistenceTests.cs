@@ -1,6 +1,7 @@
 using System.Buffers.Binary;
 using System.Security.Cryptography;
 using Fatia.Lexical;
+using FsCheck;
 using FsCheck.Xunit;
 
 namespace Fatia.Tests;
@@ -21,8 +22,10 @@ public sealed class LexicalPersistenceTests
     }
 
     [Property(MaxTest = 60)]
-    public bool RoundTripMatchesCorpusAndIndependentScore(int seed)
+    public bool RoundTripMatchesCorpusAndIndependentScore(DoNotSize<int> generatedSeed)
     {
+        // DoNotSize spans the whole int range. A sized int stays within about [-100, 100].
+        int seed = generatedSeed.Item;
         var random = new Random(seed);
         var index = new LexicalIndex();
         var expected = new Dictionary<string, int>(StringComparer.Ordinal);
