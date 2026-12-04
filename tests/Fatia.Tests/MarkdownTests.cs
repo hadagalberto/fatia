@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.RegularExpressions;
 
 namespace Fatia.Tests;
 
@@ -88,6 +89,85 @@ public sealed class MarkdownTests
         var chunks = new MarkdownChunker().Split(source, new(40) { IncludeUtf8Offsets = true });
         Assert.All(chunks, chunk => Assert.Empty(chunk.HeadingPath));
         ChunkInvariantTests.AssertCoverage(source, chunks, 40, 0);
+    }
+
+    [Fact]
+    public void EveryCommonMarkExampleKeepsSourceSlicesAndTopLevelHeadings()
+    {
+        // All 652 CommonMark 0.31.2 examples. The specification's HTML is the oracle for which
+        // lines are document-level headings: <h1>-<h6> outside <blockquote> and <li>.
+        using var data = JsonDocument.Parse(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "Fixtures", "commonmark.json")));
+        int examples = 0, headings = 0;
+        foreach (var item in data.RootElement.EnumerateArray())
+        {
+            string source = item.GetProperty("markdown").GetString()!;
+            string html = item.GetProperty("html").GetString()!;
+            int example = item.GetProperty("example").GetInt32();
+            var splitter = new MarkdownChunker();
+            ChunkInvariantTests.AssertCoverage(source, splitter.Split(source, new(12) { Overlap = 4, IncludeUtf8Offsets = true }), 12, 4);
+
+            var expected = TopLevelHeadings(html);
+            var sections = new List<IReadOnlyList<string>>();
+            foreach (var chunk in splitter.Split(source, new(1_000_000)))
+            {
+                if (chunk.HeadingPath.Count > 0 && (sections.Count == 0 || !ReferenceEquals(sections[^1], chunk.HeadingPath)))
+                {
+                    sections.Add(chunk.HeadingPath);
+                }
+            }
+
+            // Each document-level heading starts one section. Its path depth follows the heading levels.
+            var depths = new List<int>();
+            var open = new List<int>();
+            foreach (var (level, _) in expected)
+            {
+                open.RemoveAll(previous => previous >= level);
+                open.Add(level);
+                depths.Add(open.Count);
+            }
+
+            Assert.True(depths.SequenceEqual(sections.Select(path => path.Count)),
+                $"Example {example}: expected heading depths [{string.Join(',', depths)}], got [{string.Join(',', sections.Select(path => path.Count))}].");
+            for (int i = 0; i < expected.Count; i++)
+            {
+                // Raw labels keep inline markup and escapes, so compare only plain-text headings.
+                string text = expected[i].Text;
+                if (!text.Contains('<', StringComparison.Ordinal) && !text.Contains('&', StringComparison.Ordinal) &&
+                    !source.Contains('\\', StringComparison.Ordinal))
+                {
+                    Assert.True(text == sections[i][^1], $"Example {example}: label '{sections[i][^1]}', HTML '{text}'.");
+                }
+            }
+
+            examples++;
+            headings += expected.Count;
+        }
+
+        Assert.Equal(652, examples);
+        Assert.True(headings > 50, $"Only {headings} document-level headings were checked.");
+    }
+
+    private static List<(int Level, string Text)> TopLevelHeadings(string html)
+    {
+        var headings = new List<(int, string)>();
+        int depth = 0;
+        foreach (Match tag in Regex.Matches(html, @"<(/?)(blockquote|li|h[1-6])\b[^>]*>", RegexOptions.CultureInvariant))
+        {
+            bool closing = tag.Groups[1].Length > 0;
+            string name = tag.Groups[2].Value;
+            if (name is "blockquote" or "li")
+            {
+                depth += closing ? -1 : 1;
+            }
+            else if (!closing && depth == 0)
+            {
+                int contentStart = tag.Index + tag.Length;
+                int contentEnd = html.IndexOf("</" + name + ">", contentStart, StringComparison.Ordinal);
+                headings.Add((name[1] - '0', html[contentStart..contentEnd]));
+            }
+        }
+
+        return headings;
     }
 
     private static string ReadExample(int example, bool gfm = false)

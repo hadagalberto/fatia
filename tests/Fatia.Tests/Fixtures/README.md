@@ -2,7 +2,7 @@
 
 ## Markdown
 
-- [CommonMark 0.31.2 specification examples](https://spec.commonmark.org/0.31.2/spec.json) 62, 63, 64, 80, 81, 120, 124, 127, and 287. Copyright John MacFarlane. The [specification](https://spec.commonmark.org/0.31.2/) uses [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/).
+- `commonmark.json` is the complete, unmodified [CommonMark 0.31.2 specification example file](https://spec.commonmark.org/0.31.2/spec.json) with all 652 examples (SHA-256 `d431b29d97b6f73e69d547109cf5081578fac931e72afe95639ebe766c1b2a20`). Copyright John MacFarlane. The [specification](https://spec.commonmark.org/0.31.2/) uses [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/).
 - [GitHub Flavored Markdown 0.29-gfm §4.10](https://github.github.com/gfm/#tables-extension-) examples 198, 200, 201, and 203. Copyright GitHub, Inc. The specification uses [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). The examples were extracted into JSON with the web page's display markup removed.
 
 The Markdown inputs and corresponding specification HTML are retained together. The HTML records the expected block structure, and the tests check the corresponding source slices.

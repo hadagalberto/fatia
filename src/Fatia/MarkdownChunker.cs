@@ -79,8 +79,13 @@ public sealed class MarkdownChunker : IChunker
     {
         if (heading.IsSetext)
         {
+            // CommonMark §4.3 and example 215: link reference definitions at the start of the
+            // paragraph are not heading content, although Markdig's block span includes them.
             int underline = SourceLine.FindStart(text, end);
-            return text.AsSpan(start, underline - start).Trim(" \t\r\n").ToString();
+            int labelStart = heading.Inline is { Span.Start: int inlineStart } && inlineStart > start && inlineStart < underline
+                ? inlineStart
+                : start;
+            return text.AsSpan(labelStart, underline - labelStart).Trim(" \t\r\n").ToString();
         }
 
         var source = text.AsSpan(heading.Span.Start + heading.Level, end - heading.Span.Start - heading.Level)
