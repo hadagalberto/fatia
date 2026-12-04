@@ -13,6 +13,8 @@
     <PackageReference Include="Microsoft.CodeAnalysis.CSharp" PrivateAssets="all" />
     <PackageReference Include="xunit.v3" />
     <ProjectReference Include="../../src/Fatia/Fatia.csproj" />
+    <ProjectReference Include="../../src/Fatia.Vectors/Fatia.Vectors.csproj" />
+    <ProjectReference Include="../../src/Fatia.Extensions.AI/Fatia.Extensions.AI.csproj" />
     <Using Include="Xunit" />
     <None Update="Fixtures/*.json" CopyToOutputDirectory="PreserveNewest" />
     <None Update="Fixtures/stemming/*" CopyToOutputDirectory="PreserveNewest" />

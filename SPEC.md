@@ -21,6 +21,8 @@ Milestone 1 preserves whitespace and emits nonempty, ordered source slices. Chun
   - semantic splitter: cut where embedding similarity between adjacent sentence windows drops (percentile/stddev/gradient thresholds), with an `IEmbeddingGenerator` and a deterministic fake for tests.
 - Chunk metadata: source id, ordinal, heading path, page (if supplied), token count, hash.
 
+Milestone 3 places the async semantic splitter in `Fatia.Extensions.AI` to keep the embedding abstraction dependency out of the core package. It batches windows from consecutive sentences, compares cosine distances, and uses the existing chunk writer to preserve source slices, budgets, and metadata. Topic breaks reset overlap to keep each segment within its topic. The [semantic chunking guide](docs/semantic.md) defines the threshold rules.
+
 ## Lexical retrieval
 
 - Analyzer pipeline: Unicode normalisation (NFKC), case folding, accent folding (optional), tokenisation (UAX #29 word boundaries, via .NET or a documented approximation), stop words (pt, en), stemming: RSLP for Portuguese (Orengo & Huyck 2001, cite) and Porter2/Snowball English (cite snowballstem.org). Stemmer outputs tested against the published reference vocabularies (snowball's `voc.txt`/`output.txt` for English; RSLP rule examples from the paper / Lucene's implementation).
@@ -38,6 +40,8 @@ Version 1 snapshots store analyzer settings, boosts, analyzed positions, terms, 
 - Exact search over float32 vectors with `System.Numerics.Tensors.TensorPrimitives` (cosine, dot, L2), top-k with a bounded heap, multi-threaded option.
 - HNSW (Malkov & Yashunin 2018, cite): M, efConstruction, efSearch; insert, delete (tombstones + compaction), filtered search; deterministic with a seed. Recall@10 measured against exact search on synthetic clustered data; CI gate on a recall floor at fixed parameters. Serialisation with checksums.
 - Optional scalar quantisation (int8) with measured recall impact.
+
+Milestone 3 uses ordinal string IDs to match lexical retrieval. Filtered graph search takes an allowlist and keeps tombstones and excluded nodes available for routing because removing them from traversal can hide eligible neighbors. Compaction rebuilds in live insertion order. Float32 exact search uses per-worker bounded heaps, and int8 HNSW retains float32 queries to preserve query precision. Graph snapshots preserve adjacency and the generator state so loading can resume insertion reproducibly. A versioned little-endian layout with a 64 MiB payload cap and SHA-256 checksum follows the lexical snapshot convention. The [vector guide](docs/vectors.md) documents the format, recall gates, and limitations.
 
 ## Hybrid fusion and reranking hooks
 

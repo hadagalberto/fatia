@@ -1,1 +1,14 @@
 #nullable enable
+Fatia.Extensions.AI.SemanticChunker
+Fatia.Extensions.AI.SemanticChunker.SemanticChunker(Microsoft.Extensions.AI.IEmbeddingGenerator<string!, Microsoft.Extensions.AI.Embedding<float>!>! generator, Fatia.Extensions.AI.SemanticChunkerOptions? semanticOptions = null, Fatia.SentenceLanguage language = Fatia.SentenceLanguage.English) -> void
+Fatia.Extensions.AI.SemanticChunker.SplitAsync(string! text, Fatia.ChunkOptions! options, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<System.Collections.Generic.IReadOnlyList<Fatia.Chunk!>!>!
+Fatia.Extensions.AI.SemanticChunkerOptions
+Fatia.Extensions.AI.SemanticChunkerOptions.BatchSize.get -> int
+Fatia.Extensions.AI.SemanticChunkerOptions.SemanticChunkerOptions(Fatia.Extensions.AI.SemanticThreshold threshold = Fatia.Extensions.AI.SemanticThreshold.Percentile, double thresholdValue = 0.9, int windowRadius = 1, int batchSize = 32) -> void
+Fatia.Extensions.AI.SemanticChunkerOptions.Threshold.get -> Fatia.Extensions.AI.SemanticThreshold
+Fatia.Extensions.AI.SemanticChunkerOptions.ThresholdValue.get -> double
+Fatia.Extensions.AI.SemanticChunkerOptions.WindowRadius.get -> int
+Fatia.Extensions.AI.SemanticThreshold
+Fatia.Extensions.AI.SemanticThreshold.Gradient = 2 -> Fatia.Extensions.AI.SemanticThreshold
+Fatia.Extensions.AI.SemanticThreshold.Percentile = 0 -> Fatia.Extensions.AI.SemanticThreshold
+Fatia.Extensions.AI.SemanticThreshold.StandardDeviation = 1 -> Fatia.Extensions.AI.SemanticThreshold

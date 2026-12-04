@@ -1,7 +1,13 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
-    <Description>Project reserved for Fatia vector retrieval.</Description>
-    <IsPackable>false</IsPackable>
+    <Description>Exact SIMD and approximate HNSW vector retrieval for .NET.</Description>
+    <PackageReadmeFile>vectors.md</PackageReadmeFile>
+    <IncludeSymbols>true</IncludeSymbols>
+    <SymbolPackageFormat>snupkg</SymbolPackageFormat>
     <IsAotCompatible>true</IsAotCompatible>
   </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="System.Numerics.Tensors" />
+    <None Include="../../docs/vectors.md" Pack="true" PackagePath="/" />
+  </ItemGroup>
 </Project>

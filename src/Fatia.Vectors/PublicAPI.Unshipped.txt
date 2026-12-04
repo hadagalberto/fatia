@@ -1,1 +1,35 @@
 #nullable enable
+Fatia.Vectors.ExactVectorIndex
+Fatia.Vectors.ExactVectorIndex.Add(string! id, System.ReadOnlySpan<float> vector) -> void
+Fatia.Vectors.ExactVectorIndex.Count.get -> int
+Fatia.Vectors.ExactVectorIndex.Dimensions.get -> int
+Fatia.Vectors.ExactVectorIndex.ExactVectorIndex(int dimensions, Fatia.Vectors.VectorMetric metric = Fatia.Vectors.VectorMetric.Cosine) -> void
+Fatia.Vectors.ExactVectorIndex.Metric.get -> Fatia.Vectors.VectorMetric
+Fatia.Vectors.ExactVectorIndex.Search(System.ReadOnlySpan<float> query, int limit = 10, int maxDegreeOfParallelism = 1) -> System.Collections.Generic.IReadOnlyList<Fatia.Vectors.VectorHit!>!
+Fatia.Vectors.HnswIndex
+Fatia.Vectors.HnswIndex.Add(string! id, System.ReadOnlySpan<float> vector) -> void
+Fatia.Vectors.HnswIndex.Compact() -> void
+Fatia.Vectors.HnswIndex.Count.get -> int
+Fatia.Vectors.HnswIndex.Delete(string! id) -> bool
+Fatia.Vectors.HnswIndex.Dimensions.get -> int
+Fatia.Vectors.HnswIndex.HnswIndex(int dimensions, Fatia.Vectors.VectorMetric metric = Fatia.Vectors.VectorMetric.Cosine, Fatia.Vectors.HnswOptions? options = null) -> void
+Fatia.Vectors.HnswIndex.Metric.get -> Fatia.Vectors.VectorMetric
+Fatia.Vectors.HnswIndex.Options.get -> Fatia.Vectors.HnswOptions!
+Fatia.Vectors.HnswIndex.Save(System.IO.Stream! destination) -> void
+Fatia.Vectors.HnswIndex.Search(System.ReadOnlySpan<float> query, int limit = 10, System.Collections.Generic.IEnumerable<string!>? allowedIds = null, int? efSearch = null) -> System.Collections.Generic.IReadOnlyList<Fatia.Vectors.VectorHit!>!
+Fatia.Vectors.HnswIndex.TombstoneCount.get -> int
+Fatia.Vectors.HnswOptions
+Fatia.Vectors.HnswOptions.EfConstruction.get -> int
+Fatia.Vectors.HnswOptions.EfSearch.get -> int
+Fatia.Vectors.HnswOptions.HnswOptions(int m = 16, int efConstruction = 100, int efSearch = 64, int seed = 42, bool useInt8 = false) -> void
+Fatia.Vectors.HnswOptions.M.get -> int
+Fatia.Vectors.HnswOptions.Seed.get -> int
+Fatia.Vectors.HnswOptions.UseInt8.get -> bool
+Fatia.Vectors.VectorHit
+Fatia.Vectors.VectorHit.Id.get -> string!
+Fatia.Vectors.VectorHit.Score.get -> double
+Fatia.Vectors.VectorMetric
+Fatia.Vectors.VectorMetric.Cosine = 0 -> Fatia.Vectors.VectorMetric
+Fatia.Vectors.VectorMetric.Dot = 1 -> Fatia.Vectors.VectorMetric
+Fatia.Vectors.VectorMetric.L2 = 2 -> Fatia.Vectors.VectorMetric
+static Fatia.Vectors.HnswIndex.Load(System.IO.Stream! source) -> Fatia.Vectors.HnswIndex!

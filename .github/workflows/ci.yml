@@ -29,11 +29,12 @@ jobs:
         run: dotnet build -warnaserror -c Release
       - name: Check formatting
         run: dotnet format --verify-no-changes --no-restore
-      - name: Test with sentence and line coverage gates
+      - name: Test with sentence, vector recall and line coverage gates
         run: >-
           dotnet test -c Release --no-build
           --results-directory artifacts/coverage --coverlet
-          --coverlet-include "[Fatia]*" --coverlet-output-format cobertura
+          --coverlet-include "[Fatia]*" --coverlet-include "[Fatia.Vectors]*"
+          --coverlet-include "[Fatia.Extensions.AI]*" --coverlet-output-format cobertura
           --coverlet-threshold 90 --coverlet-threshold-type line
       - name: Pack
         run: dotnet pack -c Release --no-build -o artifacts/packages

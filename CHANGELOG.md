@@ -9,3 +9,5 @@
 - Added Portuguese RSLP and English Porter2 analysis with Unicode normalization, case and accent folding, and stop-word filtering.
 - Added an incrementally updated inverted index with BM25, BM25+, BM25L, boosted fields, phrase and prefix queries, and metadata filters.
 - Added versioned SHA-256-checked lexical snapshots, stemmer reference vocabularies, and score comparisons against Lucene.Net 4.8.
+- Added exact SIMD vector retrieval with parallel top-k and seeded HNSW with filtering, tombstones, compaction, and SHA-256-checked snapshots.
+- Added int8 scalar quantisation with synthetic recall@10 gates and async semantic chunking with Microsoft.Extensions.AI embeddings.
