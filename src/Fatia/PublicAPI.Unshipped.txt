@@ -1,0 +1,58 @@
+#nullable enable
+Fatia.Chunk
+Fatia.Chunk.End.get -> int
+Fatia.Chunk.Hash.get -> string!
+Fatia.Chunk.HeadingPath.get -> System.Collections.Generic.IReadOnlyList<string!>!
+Fatia.Chunk.Length.get -> int
+Fatia.Chunk.Ordinal.get -> int
+Fatia.Chunk.Page.get -> int?
+Fatia.Chunk.SourceId.get -> string?
+Fatia.Chunk.Start.get -> int
+Fatia.Chunk.Text.get -> string!
+Fatia.Chunk.TokenCount.get -> int?
+Fatia.Chunk.Utf8End.get -> int?
+Fatia.Chunk.Utf8Start.get -> int?
+Fatia.ChunkOptions
+Fatia.ChunkOptions.ChunkOptions(int maxLength) -> void
+Fatia.ChunkOptions.IncludeUtf8Offsets.get -> bool
+Fatia.ChunkOptions.IncludeUtf8Offsets.init -> void
+Fatia.ChunkOptions.LengthFunction.get -> Fatia.ILengthFunction!
+Fatia.ChunkOptions.LengthFunction.init -> void
+Fatia.ChunkOptions.MaxLength.get -> int
+Fatia.ChunkOptions.Overlap.get -> int
+Fatia.ChunkOptions.Overlap.init -> void
+Fatia.ChunkOptions.Page.get -> int?
+Fatia.ChunkOptions.Page.init -> void
+Fatia.ChunkOptions.SourceId.get -> string?
+Fatia.ChunkOptions.SourceId.init -> void
+Fatia.CodeChunker
+Fatia.CodeChunker.CodeChunker(Fatia.CodeLanguage language) -> void
+Fatia.CodeChunker.Split(string! text, Fatia.ChunkOptions! options) -> System.Collections.Generic.IReadOnlyList<Fatia.Chunk!>!
+Fatia.CodeLanguage
+Fatia.CodeLanguage.CSharp = 0 -> Fatia.CodeLanguage
+Fatia.CodeLanguage.Go = 4 -> Fatia.CodeLanguage
+Fatia.CodeLanguage.Java = 3 -> Fatia.CodeLanguage
+Fatia.CodeLanguage.Python = 1 -> Fatia.CodeLanguage
+Fatia.CodeLanguage.TypeScript = 2 -> Fatia.CodeLanguage
+Fatia.IChunker
+Fatia.IChunker.Split(string! text, Fatia.ChunkOptions! options) -> System.Collections.Generic.IReadOnlyList<Fatia.Chunk!>!
+Fatia.ILengthFunction
+Fatia.ILengthFunction.GetLength(System.ReadOnlySpan<char> text) -> int
+Fatia.LengthFunctions
+Fatia.MarkdownChunker
+Fatia.MarkdownChunker.MarkdownChunker() -> void
+Fatia.MarkdownChunker.Split(string! text, Fatia.ChunkOptions! options) -> System.Collections.Generic.IReadOnlyList<Fatia.Chunk!>!
+Fatia.RecursiveChunker
+Fatia.RecursiveChunker.RecursiveChunker() -> void
+Fatia.RecursiveChunker.RecursiveChunker(params string![]! separators) -> void
+Fatia.RecursiveChunker.Split(string! text, Fatia.ChunkOptions! options) -> System.Collections.Generic.IReadOnlyList<Fatia.Chunk!>!
+Fatia.SentenceChunker
+Fatia.SentenceChunker.GetSentenceEndOffsets(string! text) -> System.Collections.Generic.IReadOnlyList<int>!
+Fatia.SentenceChunker.SentenceChunker(Fatia.SentenceLanguage language) -> void
+Fatia.SentenceChunker.Split(string! text, Fatia.ChunkOptions! options) -> System.Collections.Generic.IReadOnlyList<Fatia.Chunk!>!
+Fatia.SentenceLanguage
+Fatia.SentenceLanguage.English = 0 -> Fatia.SentenceLanguage
+Fatia.SentenceLanguage.Portuguese = 1 -> Fatia.SentenceLanguage
+static Fatia.LengthFunctions.Characters.get -> Fatia.ILengthFunction!
+static Fatia.LengthFunctions.Tokens(string! encoding) -> Fatia.ILengthFunction!
+static Fatia.LengthFunctions.Words.get -> Fatia.ILengthFunction!

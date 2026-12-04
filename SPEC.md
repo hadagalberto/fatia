@@ -10,11 +10,13 @@ Packages: `Fatia` (chunking + analysis + BM25 + fusion + metrics), `Fatia.Vector
 
 Every chunk carries `(Start, End)` offsets into the original string (UTF-16) and, on request, UTF-8 byte offsets; `original[Start..End] == chunk.Text` always holds (property test) unless the chunker is explicitly configured to normalise whitespace, in which case the mapping is still exact.
 
+Milestone 1 preserves whitespace and emits nonempty, ordered source slices. Chunk size and overlap use the chosen length function. Size may be exceeded by an indivisible grapheme, which is emitted on its own so the source and its grapheme boundaries can be preserved together. Overlap is an upper bound and may shrink to keep a fitting structural block whole. UTF-8 offsets use .NET replacement encoding for malformed UTF-16.
+
 - Length functions: characters, words, or tokens via `Microsoft.ML.Tokenizers` (o200k_base, cl100k_base) with a pluggable `ILengthFunction`. Token counts must match the tokenizer exactly at chunk boundaries.
 - Chunkers:
   - recursive separator splitter (configurable separator hierarchy), with size + overlap, never splitting inside a surrogate pair or a grapheme cluster (use `StringInfo`/`System.Text.Rune`);
   - sentence splitter for Portuguese and English with abbreviation lists ("Sr.", "Dra.", "art.", "nº", "e.g.", "Inc."), decimals, ellipses, quotes, list markers; evaluated on a hand-written synthetic corpus with gold boundaries (precision/recall reported in docs, CI gate on a measured baseline that may only go up);
-  - Markdown-aware splitter (CommonMark headings, code fences, lists, tables kept whole when they fit; heading path attached as metadata). Parsing per the CommonMark spec (cite sections); test with relevant CommonMark spec examples;
+  - Markdown-aware splitter (CommonMark headings, code fences, and lists, plus GFM pipe tables kept whole when they fit; document-level heading path attached as metadata). CommonMark does not define tables; use the GFM extension. Markdig provides parser source spans so the splitter can preserve the source without re-rendering it. Test with relevant published examples from both specifications;
   - code-aware splitter for C#, Python, TypeScript, Java, Go using brace/indentation heuristics (documented as heuristics, with known failure cases listed);
   - semantic splitter: cut where embedding similarity between adjacent sentence windows drops (percentile/stddev/gradient thresholds), with an `IEmbeddingGenerator` and a deterministic fake for tests.
 - Chunk metadata: source id, ordinal, heading path, page (if supplied), token count, hash.

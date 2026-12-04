@@ -1,0 +1,47 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    env:
+      DOTNET_CLI_TELEMETRY_OPTOUT: '1'
+      DOTNET_NOLOGO: '1'
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: 10.0.x
+      - name: Build and analyze
+        run: dotnet build -warnaserror -c Release
+      - name: Check formatting
+        run: dotnet format --verify-no-changes --no-restore
+      - name: Test with sentence and line coverage gates
+        run: >-
+          dotnet test -c Release --no-build
+          --results-directory artifacts/coverage --coverlet
+          --coverlet-include "[Fatia]*" --coverlet-output-format cobertura
+          --coverlet-threshold 90 --coverlet-threshold-type line
+      - name: Pack
+        run: dotnet pack -c Release --no-build -o artifacts/packages
+      - uses: actions/upload-artifact@v7
+        with:
+          name: checks-${{ matrix.os }}
+          path: |
+            artifacts/coverage/*.xml
+            artifacts/packages/*.nupkg
+            artifacts/packages/*.snupkg
+          if-no-files-found: error

@@ -1,0 +1,11 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <Description>Project reserved for Fatia Microsoft.Extensions.AI integration.</Description>
+    <IsPackable>false</IsPackable>
+    <IsAotCompatible>true</IsAotCompatible>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../Fatia/Fatia.csproj" />
+    <ProjectReference Include="../Fatia.Vectors/Fatia.Vectors.csproj" />
+  </ItemGroup>
+</Project>

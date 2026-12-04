@@ -1,0 +1,58 @@
+# Chunking
+
+Every splitter returns ordered source slices with inclusive UTF-16 `Start` and exclusive `End`. Request UTF-8 offsets with `IncludeUtf8Offsets`. All offsets are zero-based. `Ordinal` is zero-based, and the optional `Page` is one-based. `SourceId` and `Page` come from the caller. `Hash` is the uppercase SHA-256 digest of the chunk's UTF-8 bytes, for content identification. For isolated surrogate code units, UTF-16 slicing preserves the original value and UTF-8 byte offsets and hashes use .NET's replacement encoding. Different malformed strings can encode to the same bytes.
+
+`MaxLength` and `Overlap` use the same length function. `Overlap` is an upper bound, and the splitter can shorten it to preserve a fitting block or to make progress. Every chunk advances the end offset. An extended grapheme that exceeds the entire budget is emitted on its own. Empty input returns an empty list, and whitespace is preserved in all slices. Grapheme segmentation follows the Unicode data used by the .NET runtime. [Unicode Standard Annex #29 §3.1](https://www.unicode.org/reports/tr29/#Grapheme_Cluster_Boundaries)
+
+- `LengthFunctions.Characters` counts UTF-16 code units.
+- `LengthFunctions.Words` counts runs of non-whitespace characters. Punctuation does not divide a run.
+- `LengthFunctions.Tokens("o200k_base")` and `LengthFunctions.Tokens("cl100k_base")` use Microsoft.ML.Tokenizers with the packaged vocabularies. Each final slice is counted as standalone input, and its count appears in `Length` and `TokenCount`. [Microsoft tokenizer guide](https://learn.microsoft.com/en-us/dotnet/ai/how-to/use-tokenizers)
+- An `ILengthFunction` must return deterministic, nonnegative lengths. A metric can decrease as input grows, as BPE sometimes does. Every chosen slice is checked independently. The search may return a shorter fitting slice than an exhaustive search would.
+
+## Recursive
+
+The constructor accepts separators in decreasing priority. Each separator stays on the left when a cut is made. The default order is blank lines (CRLF, LF, CR), individual line breaks (CRLF, LF, CR), spaces, and tabs. The splitter falls back to extended graphemes whenever the separators offer no fitting cut.
+
+## Sentence boundaries
+
+The sentence splitter groups whole sentences when they fit and falls back to the recursive splitter for longer ones. `GetSentenceEndOffsets` exposes the same boundary detector. It attaches inter-sentence whitespace to the preceding sentence and includes the final source offset.
+
+The CI gate compares internal source offsets with a hand-annotated synthetic corpus. Document ends are excluded from both precision (correct predictions divided by predicted boundaries) and recall (correct predictions divided by annotated boundaries). The measured baseline is enforced for each language.
+
+| Language | Excerpts | Internal boundaries | Precision | Recall |
+| --- | ---: | ---: | ---: | ---: |
+| English | 14 | 17 | 100% | 100% |
+| Portuguese | 12 | 15 | 100% | 100% |
+
+The corpus exercises honorifics, abbreviations, decimals, lists, ellipses, quotes, and paragraph breaks. The results describe this corpus. Ambiguous abbreviations, unknown initials, missing whitespace after punctuation, and unconventional line breaks can produce false or missed boundaries.
+
+## Markdown
+
+The splitter uses Markdig source spans for CommonMark blocks and GFM pipe tables. Fences, lists and tables remain whole when they fit. The path uses the raw labels of active document-level ATX and Setext headings, including inline markup. Each new heading starts a section with no overlap from the previous one. Headings inside block quotes or lists belong to their containers. A block that exceeds the budget can produce slices that need surrounding context to render. Inputs that exceed Markdig's nesting limit fall back to recursive splitting with an empty heading path. [CommonMark §§4.2–4.5, 5.2–5.3](https://spec.commonmark.org/0.31.2/) · [GFM §4.10](https://github.github.com/gfm/#tables-extension-)
+
+~~~csharp
+using Fatia;
+
+var chunks = new MarkdownChunker().Split("# Setup\n\nUse a fresh key.\n\n## Next\n\nCheck access.\n", new(60));
+foreach (var chunk in chunks)
+{
+    Console.WriteLine(string.Join(" / ", chunk.HeadingPath));
+}
+~~~
+
+~~~text
+Setup
+Setup / Next
+~~~
+
+## Source code
+
+C#, TypeScript, Java, and Go use closing braces and top-level statement endings as preferred boundaries. The scanner recognizes ordinary strings, comments, C# verbatim strings, TypeScript template delimiters, and Go raw strings. Python favors top-level indentation changes and keeps decorators with their declaration. It tracks bracket continuations, explicit line continuations, comments, and triple-quoted strings.
+
+Known failure cases include C# raw strings and preprocessor branches, TypeScript regex literals and nested template interpolation, and Java text blocks. A split between a closing brace and an `else` or `catch` on a later line can separate parts of a statement. Deeply nested declarations, oversized definitions, Python indentation errors, and incomplete or lexically unusual input can fall back to ordinary line or grapheme cuts. A chunk may be syntactically incomplete.
+
+## Dependencies and validation
+
+[Markdig](https://www.nuget.org/packages/Markdig/1.6.0) supplies source spans and GFM table parsing so the chunker can preserve source directly. [Coverlet.MTP](https://www.nuget.org/packages/coverlet.MTP/10.1.1) runs the 90% Fatia line-coverage gate under the .NET 10 test runner. Roslyn compiles and runs each C# example in the documentation.
+
+Native AOT for the chunking library has not been verified. The tokenizer discovers its packaged vocabularies at runtime, so trimmed and Native AOT deployments need validation of that path. Chunking preserves untrusted source verbatim. It supplies no sanitization, authenticates no content, and makes no resource bound for arbitrary input or custom metrics.

@@ -1,0 +1,5 @@
+<Project>
+  <ItemGroup Condition="'$(OutputType)' == 'Library'">
+    <PackageReference Include="Microsoft.CodeAnalysis.PublicApiAnalyzers" PrivateAssets="all" />
+  </ItemGroup>
+</Project>

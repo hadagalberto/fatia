@@ -1,0 +1,22 @@
+# Fatia
+
+Fatia splits source text into chunks for retrieval in .NET 10. Use the recursive splitter for plain text, the sentence splitter for Portuguese and English, or the structure-aware splitters for Markdown and source code.
+
+~~~csharp
+using Fatia;
+
+var chunks = new RecursiveChunker().Split("alpha beta", new ChunkOptions(6));
+foreach (var chunk in chunks)
+{
+    Console.WriteLine($"[{chunk.Start},{chunk.End}) {chunk.Text.TrimEnd()}");
+}
+~~~
+
+~~~text
+[0,6) alpha
+[6,10) beta
+~~~
+
+See the [chunking guide](docs/chunking.md) for length budgets, source metadata, and known limitations. `Fatia.Vectors`, `Fatia.Extensions.AI`, and the CLI have project scaffolds for later milestones. Packing produces the `Fatia` library.
+
+[Leia em português](README.pt-BR.md).
