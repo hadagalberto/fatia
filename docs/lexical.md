@@ -90,7 +90,12 @@ Bm25Plus a 2.563429
 Bm25L a 0.990210
 ~~~
 
-The tests pin `Lucene.Net` for its independent BM25 implementation and `Lucene.Net.Analysis.Common` for its whitespace tokenizer. Both are test-only dependencies. Lucene receives the same pre-analyzed terms as Fatia. The differential tests require identical top-three ranking and at most 0.0002% relative score error on the corpus with exactly encodable length norms, and at most 9% on the corpus with quantized norms. Lucene 4.8 stores a one-byte approximation of `1 / sqrt(dl)` and uses the reader's `MaxDoc` for collection statistics. Fatia uses exact lengths and live nonempty fields, so ranking can differ on other corpora with quantized lengths, sparse fields, or unmerged deletes. [Lucene.Net 4.8 BM25 source](https://github.com/apache/lucenenet/blob/Lucene.Net_4_8_0_beta00018/src/Lucene.Net/Search/Similarities/BM25Similarity.cs)
+The tests pin `Lucene.Net` for its independent BM25 implementation and `Lucene.Net.Analysis.Common` for its whitespace tokenizer. Both are test-only dependencies. Lucene receives the same pre-analyzed terms as Fatia. Lucene 4.8 stores a one-byte approximation of `1 / sqrt(dl)` and uses the reader's `MaxDoc` for collection statistics, so two differential tests separate the scoring formula from that quantization.
+
+- The main differential indexes 300 seeded synthetic documents with Zipf-like term frequencies and lengths from 1 to 200 tokens, for four `(k1, b)` pairs including `b = 0` and `b = 1`. A Lucene `BM25Similarity` subclass replaces only the norm codec so lengths below 256 are stored exactly. Lucene still computes IDF, average length, saturation, and Boolean sums itself. For 60 queries of one to four terms per pair, every matching document must match, every score must agree within a relative error of 10⁻⁵ (Lucene accumulates in float32), and the full rankings must be identical except where two scores are within that tolerance.
+- With Lucene's default lossy norms, small corpora check identical top-three rankings, with at most 0.0002% relative score error where all lengths are exactly encodable and at most 9% where they are quantized.
+
+Fatia uses exact lengths and live nonempty fields, so ranking can differ from stock Lucene on corpora with quantized lengths, sparse fields, or unmerged deletes. [Lucene.Net 4.8 BM25 source](https://github.com/apache/lucenenet/blob/Lucene.Net_4_8_0_beta00018/src/Lucene.Net/Search/Similarities/BM25Similarity.cs)
 
 ## Binary snapshots
 
