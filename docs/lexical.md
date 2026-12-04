@@ -3,6 +3,7 @@
 `LexicalIndex` uses a `TextAnalyzer` for indexing and querying. Choose Portuguese for RSLP, English for Porter2, or the default `None` for language-neutral normalization and tokenization. A document can be a single chunk. Use its identifier as the index key and include any title or heading as a separate field.
 
 ~~~csharp
+using System;
 using System.Collections.Generic;
 using System.IO;
 using Fatia.Lexical;
@@ -63,6 +64,31 @@ Each field has its own `N` (live documents with at least one indexed token in th
 | BM25L | ln((N + 1) / (df + 0.5)) | S(c + δ) | 0.5 |
 
 `k1` defaults to 1.2 and `b` to 0.75. Only matched terms contribute, and repeated query terms use a single weight. A score outside the finite range of `double` throws `OverflowException`. [Lucene BM25Similarity](https://lucenenet.apache.org/docs/4.8.0-beta00018/api/core/Lucene.Net.Search.Similarities.BM25Similarity.html), [Lv and Zhai, BM25+ equation 13](https://lintool.github.io/robust04-analysis-papers/p7-lv.pdf), [Lv and Zhai, BM25L equations 1 and 4](https://lintool.github.io/robust04-analysis-papers/p1103-lv.pdf)
+
+In this two-document corpus, `quartz` has `df = 1` and `tf = 2` in its only match. With `b = 0`, `c = 2` regardless of field length. At `k1 = 1`, `S(2) = 4/3` and `S(2.5) = 10/7`. Multiplying the table's IDF and term weight gives `(4/3) × ln(2)` for BM25, `(7/3) × ln(3)` for BM25+, and `(10/7) × ln(2)` for BM25L. The document without `quartz` contributes no hit in any variant.
+
+~~~csharp
+using System;
+using System.Collections.Generic;
+using Fatia.Lexical;
+
+var index = new LexicalIndex();
+index.Add("a", new Dictionary<string, string> { ["body"] = "quartz quartz" });
+index.Add("b", new Dictionary<string, string> { ["body"] = "slate" });
+foreach (var variant in new[] { Bm25Variant.Bm25, Bm25Variant.Bm25Plus, Bm25Variant.Bm25L })
+{
+    foreach (var hit in index.Search("quartz", scoring: new Bm25Options(variant, k1: 1, b: 0)))
+    {
+        Console.WriteLine(FormattableString.Invariant($"{variant} {hit.Id} {hit.Score:F6}"));
+    }
+}
+~~~
+
+~~~text
+Bm25 a 0.924196
+Bm25Plus a 2.563429
+Bm25L a 0.990210
+~~~
 
 The tests pin `Lucene.Net` for its independent BM25 implementation and `Lucene.Net.Analysis.Common` for its whitespace tokenizer. Both are test-only dependencies. Lucene receives the same pre-analyzed terms as Fatia. The differential tests require identical top-three ranking and at most 0.0002% relative score error on the corpus with exactly encodable length norms, and at most 9% on the corpus with quantized norms. Lucene 4.8 stores a one-byte approximation of `1 / sqrt(dl)` and uses the reader's `MaxDoc` for collection statistics. Fatia uses exact lengths and live nonempty fields, so ranking can differ on other corpora with quantized lengths, sparse fields, or unmerged deletes. [Lucene.Net 4.8 BM25 source](https://github.com/apache/lucenenet/blob/Lucene.Net_4_8_0_beta00018/src/Lucene.Net/Search/Similarities/BM25Similarity.cs)
 

@@ -147,10 +147,9 @@ public sealed class InMemoryVectorStoreCollection<TKey, TRecord> : VectorStoreCo
             return predicate(Copy(entry, includeVectors: false));
         });
 
-        var sort = new FilteredRecordRetrievalOptions<TRecord>.OrderByDefinition();
-        options?.OrderBy?.Invoke(sort);
+        var sort = options?.OrderBy?.Invoke(new());
         IOrderedEnumerable<Entry>? ordered = null;
-        foreach (var rule in sort.Values)
+        foreach (var rule in sort?.Values ?? [])
         {
             var select = rule.PropertySelector.Compile(preferInterpretation: true);
             Func<Entry, object?> key = entry => select(Copy(entry, includeVectors: false));

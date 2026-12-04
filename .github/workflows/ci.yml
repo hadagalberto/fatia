@@ -36,8 +36,9 @@ jobs:
           dotnet test -c Release --no-build
           --results-directory artifacts/coverage --coverlet
           --coverlet-include "[Fatia]*" --coverlet-include "[Fatia.Vectors]*"
-          --coverlet-include "[Fatia.Extensions.AI]*" --coverlet-output-format cobertura
-          --coverlet-threshold 90 --coverlet-threshold-type line
+          --coverlet-include "[Fatia.Extensions.AI]*" --coverlet-include "[Fatia.Cli]*"
+          --coverlet-output-format cobertura --coverlet-threshold 90
+          --coverlet-threshold-type line --coverlet-threshold-stat Minimum
       - name: Pack
         run: dotnet pack -c Release --no-build -o artifacts/packages
       - uses: actions/upload-artifact@v7
@@ -48,3 +49,25 @@ jobs:
             artifacts/packages/*.nupkg
             artifacts/packages/*.snupkg
           if-no-files-found: error
+
+  native-aot:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      DOTNET_CLI_TELEMETRY_OPTOUT: '1'
+      DOTNET_NOLOGO: '1'
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: 10.0.x
+      - name: Publish Native AOT smoke executable locally
+        shell: bash
+        run: |
+          timeout --kill-after=10s 12m dotnet publish tests/Fatia.AotSmoke -c Release -r linux-x64 \
+            -p:PublishAot=true -warnaserror -o artifacts/aot 2>&1 | tail -c 65536
+      - name: Run the native executable
+        shell: bash
+        run: timeout --kill-after=5s 30s ./artifacts/aot/Fatia.AotSmoke --require-native 2>&1 | tail -c 16384

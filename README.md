@@ -1,8 +1,11 @@
 # Fatia
 
-Fatia splits source text into chunks and ranks documents with lexical and vector search in .NET 10. Use the recursive splitter for plain text, the sentence splitter for Portuguese and English, or the structure-aware splitters for Markdown and source code.
+Fatia is a .NET 10 library for chunking and hybrid retrieval in retrieval-augmented generation (RAG). It preserves source offsets, ranks with Portuguese or English BM25 and vector search, and measures retrieval against relevance judgments.
+
+The recursive splitter keeps the space after `alpha`. Its first slice ends at the sixth UTF-16 code unit, so `beta` starts at offset 6. The sample trims each slice only for display.
 
 ~~~csharp
+using System;
 using Fatia;
 
 var chunks = new RecursiveChunker().Split("alpha beta", new ChunkOptions(6));
@@ -17,10 +20,15 @@ foreach (var chunk in chunks)
 [6,10) beta
 ~~~
 
-Use the [chunking guide](docs/chunking.md) for length budgets and source metadata. The [lexical retrieval guide](docs/lexical.md) shows how to index and search chunks with Portuguese or English analysis, BM25 scoring, phrase and prefix queries, and metadata filters.
+## Packages and CLI
 
-The [vector retrieval guide](docs/vectors.md) covers exact SIMD search, HNSW, and int8 recall measurements in `Fatia.Vectors`. The [semantic chunking guide](docs/semantic.md) shows how to split documents by topic using your embedding generator with `Fatia.Extensions.AI`.
+| Project | Guides |
+| --- | --- |
+| `Fatia` | [Chunking and offsets](docs/chunking.md), [language analysis and BM25](docs/lexical.md), [hybrid fusion and reranking](docs/hybrid.md), [retrieval metrics](docs/evaluation.md) |
+| `Fatia.Vectors` | [Exact SIMD search, HNSW, and int8 recall curves](docs/vectors.md) |
+| `Fatia.Extensions.AI` | [Semantic chunking](docs/semantic.md), [cached embeddings and VectorData](docs/extensions-ai.md) |
+| `fatia` | [Evaluate the bundled synthetic corpus](docs/evaluation.md#cli-and-ci-baseline) |
 
-The [hybrid retrieval guide](docs/hybrid.md) combines BM25 and vectors with fusion and optional reranking. The [evaluation guide](docs/evaluation.md) covers TREC inputs, metrics, and the `fatia eval` CLI. The [Microsoft.Extensions.AI and VectorData guide](docs/extensions-ai.md) covers cached embeddings and in-memory collections.
+Build from a checkout with `dotnet build -warnaserror -c Release`. The packages are available as local build artifacts. See the [validation and packaging guide](docs/validation.md), [benchmark results](docs/benchmarks.md), [known limitations](docs/limitations.md), and [changelog](CHANGELOG.md).
 
 [Leia em português](README.pt-BR.md).

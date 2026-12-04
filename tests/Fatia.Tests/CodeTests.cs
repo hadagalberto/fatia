@@ -2,6 +2,20 @@ namespace Fatia.Tests;
 
 public sealed class CodeTests
 {
+    [Theory]
+    [InlineData("$@")]
+    [InlineData("@$")]
+    public void CSharpVerbatimInterpolationKeepsItsMultilineStatement(string prefix)
+    {
+        // Both prefix orders are valid and the escaped closing brace inside the string
+        // cannot end the statement. The only real semicolon follows the closing quote.
+        // https://learn.microsoft.com/en-us/dotnet/csharp/language-reference/tokens/interpolated#special-characters
+        string first = "var snippet = " + prefix + "\"\n}};\nend\";\n";
+        const string next = "int next = 2;\n";
+        var chunks = new CodeChunker(CodeLanguage.CSharp).Split(first + next, new(first.Length));
+        Assert.Equal([first, next], chunks.Select(chunk => chunk.Text));
+    }
+
     public static TheoryData<CodeLanguage, string, string> Blocks => new()
     {
         { CodeLanguage.CSharp, "int A() {\r\n  var s = \"}\"; /* {\r\n  } */\r\n  return 1;\r\n}\r\n",

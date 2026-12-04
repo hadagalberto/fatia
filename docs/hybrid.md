@@ -13,6 +13,7 @@ Each hit records the raw BM25 and vector scores and their one-based ranks when a
 The convex methods use weights `lexicalWeight` and `1 − lexicalWeight`. Their statistics come from each source's returned candidates, with L2 distances negated before normalization. Empty lists, constant-score lists, and missing scores contribute zero. In z-score fusion, a missing score can therefore rank above a below-average score. A zero-weight source contributes no standalone candidates. Call `Fusion` directly for best-first lists with distinct IDs and finite input scores, including when a different retriever produced them. [Bruch, Gai and Ingber](https://doi.org/10.1145/3596512)
 
 ~~~csharp
+using System;
 using System.Collections.Generic;
 using Fatia.Hybrid;
 using Fatia.Lexical;

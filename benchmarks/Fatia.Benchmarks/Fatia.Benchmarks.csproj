@@ -1,0 +1,11 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="BenchmarkDotNet" PrivateAssets="all" />
+    <ProjectReference Include="../../src/Fatia/Fatia.csproj" />
+    <Compile Include="../../tests/Shared/ClusteredVectors.cs" Link="ClusteredVectors.cs" />
+  </ItemGroup>
+</Project>

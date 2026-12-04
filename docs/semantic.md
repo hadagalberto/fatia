@@ -17,7 +17,7 @@ Each gap is one minus the cosine similarity of consecutive windows. A break requ
 The default is the 90th percentile. Semantic breaks flush the current chunk and reset overlap. Within each semantic segment, normal chunk sizing, overlap, grapheme handling, offsets, and metadata apply. In this example the two orthogonal topic vectors give gaps 0, 1, and 0. The median is 0, so the only break comes after the second sentence.
 
 ~~~csharp
-#nullable enable
+using System;
 using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;

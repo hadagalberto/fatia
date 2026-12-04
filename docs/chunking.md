@@ -31,6 +31,7 @@ The corpus exercises honorifics, abbreviations, decimals, lists, ellipses, quote
 The splitter uses Markdig source spans for CommonMark blocks and GFM pipe tables. Fences, lists and tables remain whole when they fit. The path uses the raw labels of active document-level ATX and Setext headings, including inline markup. Each new heading starts a section with no overlap from the previous one. Headings inside block quotes or lists belong to their containers. A block that exceeds the budget can produce slices that need surrounding context to render. Inputs that exceed Markdig's nesting limit fall back to recursive splitting with an empty heading path. [CommonMark §§4.2–4.5, 5.2–5.3](https://spec.commonmark.org/0.31.2/) · [GFM §4.10](https://github.github.com/gfm/#tables-extension-)
 
 ~~~csharp
+using System;
 using Fatia;
 
 var chunks = new MarkdownChunker().Split("# Setup\n\nUse a fresh key.\n\n## Next\n\nCheck access.\n", new(60));
@@ -49,10 +50,28 @@ Setup / Next
 
 C#, TypeScript, Java, and Go use closing braces and top-level statement endings as preferred boundaries. The scanner recognizes ordinary strings, comments, C# verbatim strings, TypeScript template delimiters, and Go raw strings. Python favors top-level indentation changes and keeps decorators with their declaration. It tracks bracket continuations, explicit line continuations, comments, and triple-quoted strings.
 
-Known failure cases include C# raw strings and preprocessor branches, TypeScript regex literals and nested template interpolation, and Java text blocks. A split between a closing brace and an `else` or `catch` on a later line can separate parts of a statement. Deeply nested declarations, oversized definitions, Python indentation errors, and incomplete or lexically unusual input can fall back to ordinary line or grapheme cuts. A chunk may be syntactically incomplete.
+Each C# declaration below is 11 UTF-16 code units with its line break, so each fits in a chunk on its own.
+
+~~~csharp
+using System;
+using Fatia;
+
+var chunks = new CodeChunker(CodeLanguage.CSharp).Split("int a = 1;\nint b = 2;\n", new ChunkOptions(11));
+foreach (var chunk in chunks)
+{
+    Console.WriteLine($"[{chunk.Start},{chunk.End}) {chunk.Text.TrimEnd()}");
+}
+~~~
+
+~~~text
+[0,11) int a = 1;
+[11,22) int b = 2;
+~~~
+
+Known failure cases include C# raw strings, nested interpolation expressions, and preprocessor branches, TypeScript regex literals and nested template interpolation, and Java text blocks. A split between a closing brace and an `else` or `catch` on a later line can separate parts of a statement. Deeply nested declarations, oversized definitions, Python indentation errors, and incomplete or lexically unusual input can fall back to ordinary line or grapheme cuts. A chunk may be syntactically incomplete.
 
 ## Dependencies and validation
 
-[Markdig](https://www.nuget.org/packages/Markdig/1.6.0) supplies source spans and GFM table parsing so the chunker can preserve source directly. [Coverlet.MTP](https://www.nuget.org/packages/coverlet.MTP/10.1.1) runs the 90% Fatia line-coverage gate under the .NET 10 test runner. Roslyn compiles and runs each C# example in the documentation.
+Markdig supplies source spans and GFM table parsing so the chunker can preserve source directly. [Markdig 1.6.0](https://www.nuget.org/packages/Markdig/1.6.0)
 
-Native AOT for the chunking library has not been verified. The tokenizer discovers its packaged vocabularies at runtime, so trimmed and Native AOT deployments need validation of that path. Chunking preserves untrusted source verbatim. It supplies no sanitization, authenticates no content, and makes no resource bound for arbitrary input or custom metrics.
+The Linux Native AOT smoke test loads both packaged vocabularies and checks token budgets, heading metadata, and offsets on a Markdown sample. Chunking preserves untrusted source verbatim. Sanitization, authenticity, and resource limits for arbitrary input and custom metrics are outside its scope. [Validation guide](validation.md)

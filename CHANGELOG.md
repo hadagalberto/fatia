@@ -14,3 +14,9 @@
 - Added weighted RRF and min-max or z-score fusion, hybrid retrieval over BM25 and exact or HNSW vectors, and optional reranking with per-stage scores.
 - Added TREC evaluation metrics, a seeded synthetic dataset, and the `fatia eval` CLI with a baseline gate in CI.
 - Added batched cached embeddings and a typed in-memory Microsoft.Extensions.VectorData collection.
+- Added Linux Native AOT smoke validation for tokenizer vocabularies, retrieval, snapshots, and the VectorData adapter.
+- Established API baselines and enforced 90% line coverage for each library and the CLI.
+- Added opt-in benchmarks, HNSW recall curves, a worked BM25 example, and documentation tests that run the built CLI.
+- Added a manually dispatched dry-run package workflow.
+- Fixed C# chunking for multiline verbatim interpolated strings written with `@$`.
+- Fixed filtered VectorData retrieval to honor the order definition returned by the caller.

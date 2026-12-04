@@ -1,8 +1,11 @@
 # Fatia
 
-Fatia divide textos em trechos e classifica documentos com busca lexical e vetorial no .NET 10. Use o divisor recursivo para texto simples, o divisor de frases para português e inglês, ou os divisores para Markdown e código-fonte.
+Fatia é uma biblioteca .NET 10 para segmentação e busca híbrida em aplicações de geração aumentada por recuperação (RAG). Ela preserva as posições no texto original, classifica documentos com BM25 em português ou inglês e busca vetorial, e mede a qualidade da busca com julgamentos de relevância.
+
+O ponto de exclamação encerra a primeira frase. As duas frases juntas excedem o limite de 11 unidades UTF-16. O exemplo remove o espaço final apenas na exibição.
 
 ~~~csharp
+using System;
 using Fatia;
 
 var splitter = new SentenceChunker(SentenceLanguage.Portuguese);
@@ -17,8 +20,15 @@ Olá!
 Tudo certo?
 ~~~
 
-O [guia de segmentação](docs/chunking.md) explica os limites e os metadados dos trechos. O [guia de busca lexical](docs/lexical.md) mostra como indexá-los e consultá-los com análise em português ou inglês, pontuação BM25, consultas por frase e prefixo e filtros de metadados.
+## Pacotes e CLI
 
-O [guia de busca vetorial](docs/vectors.md) cobre busca exata com SIMD, HNSW e as medições de recall com int8 em `Fatia.Vectors`. O [guia de segmentação semântica](docs/semantic.md) mostra como dividir documentos por assunto com seu gerador de embeddings em `Fatia.Extensions.AI`.
+| Projeto | Guias em inglês |
+| --- | --- |
+| `Fatia` | [Segmentação e posições](docs/chunking.md), [análise de texto e BM25](docs/lexical.md), [fusão e reordenação](docs/hybrid.md), [métricas de busca](docs/evaluation.md) |
+| `Fatia.Vectors` | [Busca exata com SIMD, HNSW e curvas de recall com int8](docs/vectors.md) |
+| `Fatia.Extensions.AI` | [Segmentação semântica](docs/semantic.md), [cache de embeddings e VectorData](docs/extensions-ai.md) |
+| `fatia` | [Avaliação do corpus sintético incluído](docs/evaluation.md#cli-and-ci-baseline) |
 
-O [guia de busca híbrida](docs/hybrid.md) combina BM25 e vetores com fusão e reordenação opcional. O [guia de avaliação](docs/evaluation.md) descreve os formatos TREC, as métricas e o comando `fatia eval`. O [guia de Microsoft.Extensions.AI e VectorData](docs/extensions-ai.md) explica o cache de embeddings e as coleções em memória.
+Compile o código do repositório com `dotnet build -warnaserror -c Release`. Os pacotes ficam disponíveis como artefatos locais. Consulte o [guia de validação e empacotamento](docs/validation.md), os [benchmarks](docs/benchmarks.md), as [limitações conhecidas](docs/limitations.md) e o [histórico de mudanças](CHANGELOG.md).
+
+[Read in English](README.md).

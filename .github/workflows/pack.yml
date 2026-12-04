@@ -1,0 +1,50 @@
+name: Pack release candidates
+
+on:
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: Validate packages without retaining an Actions artifact
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+jobs:
+  pack:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      DOTNET_CLI_TELEMETRY_OPTOUT: '1'
+      DOTNET_NOLOGO: '1'
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: 10.0.x
+      - name: Build and analyze
+        run: dotnet build -warnaserror -c Release
+      - name: Verify packages and symbols can be created
+        shell: bash
+        run: |
+          dotnet pack -c Release --no-build -warnaserror -o artifacts/packages
+          shopt -s nullglob
+          for id in Fatia Fatia.Vectors Fatia.Extensions.AI; do
+            packages=(artifacts/packages/"$id".[0-9]*.nupkg)
+            symbols=(artifacts/packages/"$id".[0-9]*.snupkg)
+            if [[ ${#packages[@]} -ne 1 || ${#symbols[@]} -ne 1 ]]; then
+              echo "Expected one package and one symbol package for $id."
+              exit 1
+            fi
+          done
+      - uses: actions/upload-artifact@v7
+        if: ${{ inputs.dry_run == false }}
+        with:
+          name: release-candidate-packages
+          path: |
+            artifacts/packages/*.nupkg
+            artifacts/packages/*.snupkg
+          if-no-files-found: error

@@ -1,4 +1,7 @@
 <Solution>
+  <Folder Name="/benchmarks/">
+    <Project Path="benchmarks/Fatia.Benchmarks/Fatia.Benchmarks.csproj" />
+  </Folder>
   <Folder Name="/src/">
     <Project Path="src/Fatia/Fatia.csproj" />
     <Project Path="src/Fatia.Vectors/Fatia.Vectors.csproj" />
@@ -6,6 +9,7 @@
     <Project Path="src/Fatia.Cli/Fatia.Cli.csproj" />
   </Folder>
   <Folder Name="/tests/">
+    <Project Path="tests/Fatia.AotSmoke/Fatia.AotSmoke.csproj" />
     <Project Path="tests/Fatia.Tests/Fatia.Tests.csproj" />
   </Folder>
 </Solution>

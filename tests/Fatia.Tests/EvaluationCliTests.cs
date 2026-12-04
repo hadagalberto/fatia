@@ -7,6 +7,53 @@ public sealed class EvaluationCliTests
 {
     private static string BaselinePath => Path.Combine(AppContext.BaseDirectory, "evaluation", "baseline.json");
 
+    [Theory]
+    [InlineData("--help", 0, "Usage: fatia ")]
+    [InlineData("eval --help", 0, "Usage: fatia eval ")]
+    [InlineData("unknown", 2, "Unknown arguments.")]
+    [InlineData("eval --depth", 2, "needs one value")]
+    [InlineData("eval --depth 3 --depth 4", 2, "may only occur once")]
+    public async Task CommandDispatchReportsUsageOrArgumentErrors(string command, int code, string message)
+    {
+        using var output = new StringWriter(CultureInfo.InvariantCulture);
+        using var error = new StringWriter(CultureInfo.InvariantCulture);
+        Assert.Equal(code, await CliProgram.RunAsync(command.Split(' '), output, error,
+            TestContext.Current.CancellationToken));
+        Assert.Contains(message, (code == 0 ? output : error).ToString(), StringComparison.Ordinal);
+        Assert.Empty((code == 0 ? error : output).ToString());
+    }
+
+    [Fact]
+    public async Task VersionPrintsAnAssemblyVersion()
+    {
+        using var output = new StringWriter(CultureInfo.InvariantCulture);
+        using var error = new StringWriter(CultureInfo.InvariantCulture);
+        Assert.Equal(0, await CliProgram.RunAsync(["--version"], output, error, TestContext.Current.CancellationToken));
+        Assert.Matches(@"^\d+\.\d+\.\d+\.\d+$", output.ToString().TrimEnd());
+        Assert.Empty(error.ToString());
+    }
+
+    [Theory]
+    [InlineData("q 0 d 1\n", 0, "MRR               1.000000")]
+    [InlineData("q 0 unknown 1\n", 2, "judgments for documents in the dataset")]
+    [InlineData("q 0 d 1\nother 0 d 1\n", 2, "topic missing from the dataset")]
+    public async Task DatasetAndJudgmentsAreCheckedTogether(string judgments, int code, string message)
+    {
+        const string dataset = """
+            {"dimensions":1,"documents":[{"id":"d","text":"quartz","vector":[1]}],
+            "queries":[{"id":"q","text":"quartz","vector":[1]}]}
+            """;
+        // The synthetic corpus has just one candidate. With one valid judgment it must rank first.
+        await CheckEvaluationFiles(dataset, judgments, code, message);
+    }
+
+    [Theory]
+    [InlineData("{}", "positive vector dimension")]
+    [InlineData("null", "dataset is empty")]
+    [InlineData("{\"dimensions\":1,\"documents\":[null],\"queries\":[null]}", "must have an ID, text and a vector")]
+    public Task InvalidDatasetIsReported(string dataset, string message) =>
+        CheckEvaluationFiles(dataset, "q 0 d 1\n", 2, message);
+
     [Fact]
     public async Task DefaultConfigPrintsTheHandCalculatedMetricsAndPassesTheBaseline()
     {
@@ -77,5 +124,29 @@ public sealed class EvaluationCliTests
         Assert.Equal(2, await CliProgram.RunAsync(["eval", option, value, "--baseline", BaselinePath],
             output, error, TestContext.Current.CancellationToken));
         Assert.NotEmpty(error.ToString());
+    }
+
+    private static async Task CheckEvaluationFiles(string dataset, string judgments, int code, string message)
+    {
+        string directory = Directory.CreateDirectory(Path.Combine(AppContext.BaseDirectory, Guid.NewGuid().ToString("N"))).FullName;
+        string datasetPath = Path.Combine(directory, "synthetic.json");
+        string qrelsPath = Path.Combine(directory, "synthetic.qrels");
+        try
+        {
+            File.WriteAllText(datasetPath, dataset);
+            File.WriteAllText(qrelsPath, judgments);
+            using var output = new StringWriter(CultureInfo.InvariantCulture);
+            using var error = new StringWriter(CultureInfo.InvariantCulture);
+            Assert.Equal(code, await CliProgram.RunAsync(["eval", "--dataset", datasetPath, "--qrels", qrelsPath],
+                output, error, TestContext.Current.CancellationToken));
+            Assert.Contains(message, (code == 0 ? output : error).ToString(), StringComparison.Ordinal);
+            Assert.Empty((code == 0 ? error : output).ToString());
+        }
+        finally
+        {
+            File.Delete(datasetPath);
+            File.Delete(qrelsPath);
+            Directory.Delete(directory, recursive: false);
+        }
     }
 }

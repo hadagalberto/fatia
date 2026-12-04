@@ -57,6 +57,20 @@ public sealed class VectorDataTests
             cancellationToken: Token))).Vector.IsEmpty);
     }
 
+    [Fact]
+    public async Task FilteredRetrievalUsesTheOrderDefinitionReturnedByTheCallback()
+    {
+        // OrderBy is a function returning an OrderByDefinition. A caller can return a reusable
+        // definition instead of modifying the supplied one. ID 2 comes first in descending ID order.
+        // https://source.dot.net/Microsoft.Extensions.VectorData.Abstractions/FilteredRecordRetrievalOptions.cs.html
+        using var collection = MakeCollection();
+        await collection.EnsureCollectionExistsAsync(Token);
+        await collection.UpsertAsync([New(1, "first", [1, 0]), New(2, "second", [1, 0])], Token);
+        var sort = new FilteredRecordRetrievalOptions<Item>.OrderByDefinition().Descending(row => row.Id);
+        var results = await Drain(collection.GetAsync(row => row.Id > 0, 1, new() { OrderBy = _ => sort }, Token));
+        Assert.Equal(2, Assert.Single(results).Id);
+    }
+
     [Theory]
     [InlineData(VectorMetric.Dot, 2, 2)]
     [InlineData(VectorMetric.L2, 3, 3)]

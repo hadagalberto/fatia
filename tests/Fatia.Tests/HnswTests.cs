@@ -1,3 +1,4 @@
+using Fatia.TestData;
 using Fatia.Vectors;
 
 namespace Fatia.Tests;
@@ -104,32 +105,31 @@ public sealed class HnswTests
     [Fact]
     public void SyntheticClusterRecall()
     {
-        const int dimensions = 24, clusters = 12, perCluster = 80, queries = 72, k = 10;
-        var random = new Random(857);
-        var centers = Enumerable.Range(0, clusters)
-            .Select(_ => Enumerable.Range(0, dimensions).Select(_ => (float)((random.NextDouble() * 4) - 2)).ToArray())
-            .ToArray();
-        var exact = new ExactVectorIndex(dimensions, VectorMetric.Cosine);
-        var full = new HnswIndex(dimensions, VectorMetric.Cosine, new HnswOptions(8, 64, 32, 135));
-        var compressed = new HnswIndex(dimensions, VectorMetric.Cosine, new HnswOptions(8, 64, 32, 135, useInt8: true));
+        const int queries = ClusteredVectors.Queries, k = ClusteredVectors.Neighbors;
+        var data = new ClusteredVectors();
+        var exact = new ExactVectorIndex(ClusteredVectors.Dimensions, VectorMetric.Cosine);
+        var full = new HnswIndex(ClusteredVectors.Dimensions, VectorMetric.Cosine,
+            new HnswOptions(ClusteredVectors.M, ClusteredVectors.EfConstruction, 32, ClusteredVectors.GraphSeed));
+        var compressed = new HnswIndex(ClusteredVectors.Dimensions, VectorMetric.Cosine,
+            new HnswOptions(ClusteredVectors.M, ClusteredVectors.EfConstruction, 32, ClusteredVectors.GraphSeed, useInt8: true));
         var corpus = new List<(string Id, float[] Vector)>();
         // Interleave clusters. Fresh queries use the same centers with new noise.
         // Ground truth is the scalar full sort, checked against the exact index.
-        for (int i = 0; i < clusters * perCluster; i++)
+        for (int i = 0; i < ClusteredVectors.Rows; i++)
         {
             string id = $"v-{i:D4}";
-            float[] vector = Sample(i % clusters);
+            float[] vector = data.Sample(i);
             corpus.Add((id, vector));
             exact.Add(id, vector);
             full.Add(id, vector);
             compressed.Add(id, vector);
         }
 
-        int[] widths = [10, 16, 32, 64];
+        var widths = ClusteredVectors.SearchWidths;
         int[] fullMatches = new int[widths.Length], compressedMatches = new int[widths.Length];
         for (int i = 0; i < queries; i++)
         {
-            float[] query = Sample(i % clusters);
+            float[] query = data.Sample(i);
             var expected = corpus.OrderByDescending(row => VectorSearchTests.ScalarScore(query, row.Vector, VectorMetric.Cosine))
                 .ThenBy(row => row.Id, StringComparer.Ordinal).Take(k).Select(row => row.Id).ToArray();
             Assert.Equal(expected, exact.Search(query, k).Select(hit => hit.Id));
@@ -146,8 +146,6 @@ public sealed class HnswTests
         Assert.True(compressedMatches[2] >= 0.94 * queries * k, $"Int8 hits: {compressedMatches[2]}");
         Assert.True(fullMatches[2] - compressedMatches[2] <= 0.03 * queries * k);
         Assert.True(HnswPersistenceTests.Save(compressed).Length < HnswPersistenceTests.Save(full).Length * 0.8);
-
-        float[] Sample(int cluster) => centers[cluster].Select(center => center + (float)(random.NextDouble() - 0.5)).ToArray();
     }
 
     private static HnswIndex Build(int seed, bool useInt8)

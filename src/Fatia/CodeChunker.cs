@@ -126,7 +126,9 @@ public sealed class CodeChunker : IChunker
                     quote = current;
                     tripleQuote = python && HasTripleQuote(line[i..], current);
                     verbatim = (language == CodeLanguage.Go && current == '`') ||
-                        (language == CodeLanguage.CSharp && current == '"' && i > 0 && line[i - 1] == '@');
+                        (language == CodeLanguage.CSharp && current == '"' &&
+                            (line[..i].EndsWith("@", StringComparison.Ordinal) ||
+                                line[..i].EndsWith("@$", StringComparison.Ordinal)));
                     if (tripleQuote)
                     {
                         i += 2;

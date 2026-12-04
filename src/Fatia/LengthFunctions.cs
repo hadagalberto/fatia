@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using Microsoft.ML.Tokenizers;
 
 namespace Fatia;
@@ -54,7 +55,15 @@ internal sealed class TokenLength(string encoding) : ILengthFunction
     internal static Lazy<TokenLength> O200kBase { get; } = new(() => new("o200k_base"));
     internal static Lazy<TokenLength> Cl100kBase { get; } = new(() => new("cl100k_base"));
 
-    private readonly TiktokenTokenizer tokenizer = TiktokenTokenizer.CreateForEncoding(encoding);
+    private readonly TiktokenTokenizer tokenizer = CreateTokenizer(encoding);
 
     public int GetLength(ReadOnlySpan<char> text) => tokenizer.CountTokens(text);
+
+    // Microsoft.ML.Tokenizers 3.0 locates its vocabulary assemblies and their resources through
+    // these internal marker types. Keep the markers available in trimmed and Native AOT apps.
+    [DynamicDependency(DynamicallyAccessedMemberTypes.All, "Microsoft.ML.Tokenizers.Cl100kBaseTokenizerData",
+        "Microsoft.ML.Tokenizers.Data.Cl100kBase")]
+    [DynamicDependency(DynamicallyAccessedMemberTypes.All, "Microsoft.ML.Tokenizers.O200kBaseTokenizerData",
+        "Microsoft.ML.Tokenizers.Data.O200kBase")]
+    private static TiktokenTokenizer CreateTokenizer(string encoding) => TiktokenTokenizer.CreateForEncoding(encoding);
 }

@@ -14,6 +14,7 @@
 `TrecReader.ReadQrels` accepts four columns, `query-id iteration document-id relevance`. `TrecReader.ReadRun` accepts six, `query-id iteration document-id rank score run-id`. Columns are separated by whitespace. Blank lines and lines starting with `#` after whitespace are allowed. IDs are case-sensitive and duplicates for the same query fail. Run scores are finite invariant-culture numbers. The reader orders them by descending score and breaks ties by descending UTF-8 document ID, matching trec_eval's sort even when the submitted rank column differs. [TREC run parser](https://github.com/usnistgov/trec_eval/blob/main/get_trec_results.c), [trec_eval ranking](https://github.com/usnistgov/trec_eval/blob/main/form_res_rels.c)
 
 ~~~csharp
+using System;
 using System.IO;
 using Fatia.Evaluation;
 
@@ -57,4 +58,4 @@ The CLI accepts `--dataset` and `--qrels` paths, `--fusion rrf|min-max|z-score`,
 
 CI uses `--baseline data/evaluation/baseline.json` with the default retriever. A metric below its floor by more than 10⁻¹² exits with status 1. Invalid inputs and baseline files exit with status 2. A successful run exits with status 0. The [baseline file](../data/evaluation/baseline.json) records all seven floors at cutoff 3.
 
-The corpus and qrels come from [the PowerShell generator](../scripts/generate-eval.ps1) with seed 20261204. Both are original synthetic material covered by the terms of this repository. Each query has two relevant documents, one lexical distractor and one vector distractor. The positives occur at ranks two and three in both sources, so RRF puts both ahead of either distractor. The more relevant positive comes first, giving a precision of 2/3 with ideal recall and graded ranking at the cutoff. A single source ranks its distractor first and lowers MRR and MAP. The fixture measures those behaviors on constructed inputs. It gives no estimate of production retrieval quality.
+The corpus and qrels are synthetic and come from the repository's PowerShell generator with seed 20261204. Each query has two relevant documents, one lexical distractor and one vector distractor. The positives occur at ranks two and three in both sources, so RRF puts both ahead of either distractor. The more relevant positive comes first, giving a precision of 2/3 with ideal recall and graded ranking at the cutoff. A single source ranks its distractor first and lowers MRR and MAP. The fixture measures those behaviors on constructed inputs. Performance on production corpora remains unmeasured. [Synthetic data generator](../scripts/generate-eval.ps1)

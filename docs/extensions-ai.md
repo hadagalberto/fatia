@@ -4,7 +4,10 @@
 
 `InMemoryVectorStoreCollection<TKey, TRecord>` implements the typed `VectorStoreCollection` contract. Create the collection before upserting. Supply a key selector, a function that makes independent record copies, and mappings for the vector properties. The collection supports batch upserts and deletes, keyed and filtered retrieval, and exact vector search with Fatia.Vectors. Filtered retrieval supports multi-key ordering and paging. Search supports prefilters, paging, and inclusive score thresholds. Both retrieval and search omit vectors by default and include them when `IncludeVectors` is set. [Microsoft data management guide](https://learn.microsoft.com/en-us/dotnet/ai/vector-stores/manage-data), [Microsoft vector search guide](https://learn.microsoft.com/en-us/dotnet/ai/vector-stores/vector-search), [score threshold contract](https://source.dot.net/Microsoft.Extensions.VectorData.Abstractions/VectorSearchOptions.cs.html)
 
+The query vector in this example has dot products of 1 with `quartz` and 0 with `slate`, so `quartz` ranks first. Vectors are omitted from the returned record.
+
 ~~~csharp
+using System;
 using Fatia.Extensions.AI;
 using Fatia.Vectors;
 using Microsoft.Extensions.VectorData;

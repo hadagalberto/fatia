@@ -9,6 +9,7 @@ Cosine ranks by the cosine of the angle between vectors and requires nonzero nor
 Here both distances can be calculated by hand. The origin is 1 unit from the query and `ridge` is 2 units away.
 
 ~~~csharp
+using System;
 using Fatia.Vectors;
 
 var index = new ExactVectorIndex(2, VectorMetric.L2);
@@ -42,6 +43,7 @@ Pass `allowedIds` to restrict which live IDs can appear in results. Search can t
 The example deletes the query's closest point. The allowlist leaves the live point `ridge`, which is 1 unit away.
 
 ~~~csharp
+using System;
 using System.IO;
 using Fatia.Vectors;
 
@@ -79,6 +81,10 @@ The default test run checks mean recall@10 on 960 synthetic vectors in 12 cluste
 | 64 | 720/720 (100%) | 703/720 (97.64%) |
 
 CI requires at least 97% float32 recall and 94% int8 recall at width 32. The allowed drop from float32 to int8 is three percentage points. These measurements were taken on Windows x64 and contain no timing assertions.
+
+![Recall@10 rises from 98.19% to 100% for float32 and from 96.53% to 97.64% for int8 as efSearch increases from 10 to 64.](hnsw-recall.svg)
+
+On this corpus, widths above 32 did not recover more neighbors in either graph. The [benchmark report](benchmarks.md#hnsw-recall-and-query-throughput) pairs these points with query throughput on the same workload.
 
 ## Snapshot format
 

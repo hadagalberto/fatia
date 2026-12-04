@@ -17,9 +17,10 @@
     <ProjectReference Include="../../src/Fatia.Extensions.AI/Fatia.Extensions.AI.csproj" />
     <ProjectReference Include="../../src/Fatia.Cli/Fatia.Cli.csproj" />
     <Using Include="Xunit" />
+    <Compile Include="../Shared/ClusteredVectors.cs" Link="ClusteredVectors.cs" />
     <None Update="Fixtures/*.json" CopyToOutputDirectory="PreserveNewest" />
     <None Update="Fixtures/stemming/*" CopyToOutputDirectory="PreserveNewest" />
-    <None Include="../../README*.md;../../docs/*.md" Link="Documentation/%(Filename)%(Extension)"
+    <None Include="../../README*.md;../../docs/**/*.md" Link="Documentation/%(RecursiveDir)%(Filename)%(Extension)"
           CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>
