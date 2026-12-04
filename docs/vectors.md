@@ -86,6 +86,17 @@ CI requires at least 97% float32 recall and 94% int8 recall at width 32. The all
 
 On this corpus, widths above 32 did not recover more neighbors in either graph. The [benchmark report](benchmarks.md#hnsw-recall-and-query-throughput) pairs these points with query throughput on the same workload.
 
+The clustered corpus is easy: float32 recall reaches 100% at width 32. A second test uses 2,000 uniform random vectors in 32 dimensions with the default `M=16` and `EfConstruction=100`, graph seed 7, data seed 2026, and 100 queries at `efSearch=16`. Ground truth is the scalar full sort over the vectors eligible for each search. All values are out of 1,000 possible hits.
+
+| Search | Measured | CI floor |
+| --- | ---: | ---: |
+| All vectors | 890 (89.0%) | 880 |
+| Allowlist of every tenth ID | 1000 (100%) | 990 |
+| After deleting every second ID (tombstones) | 953 (95.3%) | 943 |
+| After `Compact` | 930 (93.0%) | 920 |
+
+The floors sit one percentage point below the Windows x64 measurements to absorb SIMD rounding differences between CPUs. Every returned ID must also be eligible, so a tombstone or excluded ID in a result fails the test.
+
 ## Snapshot format
 
 `Save` and `Load` operate from the stream's current position and leave it open. A v1 snapshot consists of the eight bytes `FATIAHNS`, a little-endian int32 version (1), a little-endian int32 payload length, the payload, and a 32-byte SHA-256 checksum over the header and payload. The payload is limited to 64 MiB. The reader rejects trailing bytes, invalid structure, and checksum mismatches.

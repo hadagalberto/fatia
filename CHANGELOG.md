@@ -22,3 +22,4 @@
 - Fixed filtered VectorData retrieval to honor the order definition returned by the caller.
 - Fixed sentence boundaries after abbreviations followed by a lowercase word or a number (`p.m. today`, `Ph.D. in`, `Fig. 3`) and added common titles; gated on a held-out annotated corpus.
 - Strengthened the Lucene.Net BM25 differential to every match of 60 queries over a seeded 300-document corpus for four `(k1, b)` pairs, using exact-length norms and a 10⁻⁵ relative tolerance.
+- Added HNSW recall@10 gates on uniform random vectors for unfiltered, allowlisted, tombstoned, and compacted search at default graph settings.

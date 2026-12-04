@@ -1,3 +1,4 @@
+using System.Globalization;
 using Fatia.TestData;
 using Fatia.Vectors;
 
@@ -146,6 +147,72 @@ public sealed class HnswTests
         Assert.True(compressedMatches[2] >= 0.94 * queries * k, $"Int8 hits: {compressedMatches[2]}");
         Assert.True(fullMatches[2] - compressedMatches[2] <= 0.03 * queries * k);
         Assert.True(HnswPersistenceTests.Save(compressed).Length < HnswPersistenceTests.Save(full).Length * 0.8);
+    }
+
+    [Fact]
+    public void UniformDataRecallHoldsWithFiltersTombstonesAndCompaction()
+    {
+        // Uniform vectors in 32 dimensions have no cluster structure to exploit, unlike the
+        // clustered fixture. Ground truth is a scalar double-precision full sort over the
+        // vectors that are eligible for each search (Malkov & Yashunin evaluate recall the same way).
+        const int rows = 2_000, dimensions = 32, queries = 100, k = 10, Width = 16;
+        var random = new Random(2026);
+        float[] Next() => Enumerable.Range(0, dimensions).Select(_ => (float)((random.NextDouble() * 2) - 1)).ToArray();
+        var corpus = Enumerable.Range(0, rows).Select(i => (Id: $"u{i:D4}", Vector: Next())).ToArray();
+        var probes = Enumerable.Range(0, queries).Select(_ => Next()).ToArray();
+        var index = new HnswIndex(dimensions, VectorMetric.Cosine, new HnswOptions(seed: 7));
+        foreach (var (id, vector) in corpus)
+        {
+            index.Add(id, vector);
+        }
+
+        int Recall(Func<float[], IEnumerable<string>> search, Func<string, bool> eligible)
+        {
+            int found = 0;
+            foreach (float[] query in probes)
+            {
+                var expected = corpus.Where(row => eligible(row.Id))
+                    .OrderByDescending(row => VectorSearchTests.ScalarScore(query, row.Vector, VectorMetric.Cosine))
+                    .ThenBy(row => row.Id, StringComparer.Ordinal).Take(k).Select(row => row.Id).ToHashSet();
+                var hits = search(query).ToArray();
+                Assert.All(hits, id => Assert.True(eligible(id), $"{id} is not eligible."));
+                found += hits.Count(expected.Contains);
+            }
+
+            return found;
+        }
+
+        int unfiltered = Recall(query => index.Search(query, k, efSearch: Width).Select(hit => hit.Id), _ => true);
+        var allowed = corpus.Where((_, i) => i % 10 == 3).Select(row => row.Id).ToHashSet(StringComparer.Ordinal);
+        int filtered = Recall(query => index.Search(query, k, allowed, Width).Select(hit => hit.Id), allowed.Contains);
+        foreach (var (id, _) in corpus.Where((_, i) => i % 2 == 0))
+        {
+            Assert.True(index.Delete(id));
+        }
+
+        bool Live(string id) => int.Parse(id.AsSpan(1), CultureInfo.InvariantCulture) % 2 == 1;
+        int tombstoned = Recall(query => index.Search(query, k, efSearch: Width).Select(hit => hit.Id), Live);
+        index.Compact();
+        Assert.Equal(0, index.TombstoneCount);
+        int compacted = Recall(query => index.Search(query, k, efSearch: Width).Select(hit => hit.Id), Live);
+        TestContext.Current.TestOutputHelper?.WriteLine(
+            $"Uniform recall@10 out of {queries * k}: all {unfiltered}, 10% allowlist {filtered}, half deleted {tombstoned}, compacted {compacted}");
+
+        // Floors sit about one percentage point below the measured values to absorb SIMD
+        // rounding differences between CPUs. They may be raised, never lowered.
+        Assert.True(unfiltered >= UniformFloors.All, $"Recall {unfiltered}");
+        Assert.True(filtered >= UniformFloors.Filtered, $"Filtered recall {filtered}");
+        Assert.True(tombstoned >= UniformFloors.Tombstoned, $"Tombstoned recall {tombstoned}");
+        Assert.True(compacted >= UniformFloors.Compacted, $"Compacted recall {compacted}");
+    }
+
+    private static class UniformFloors
+    {
+        // Measured on x64: 890, 1000, 953 and 930 out of 1000.
+        internal const int All = 880;
+        internal const int Filtered = 990;
+        internal const int Tombstoned = 943;
+        internal const int Compacted = 920;
     }
 
     private static HnswIndex Build(int seed, bool useInt8)
