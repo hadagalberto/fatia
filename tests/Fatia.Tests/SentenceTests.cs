@@ -34,16 +34,131 @@ public sealed class SentenceTests(ITestOutputHelper output)
         (SentenceLanguage.Portuguese, ["   Um único trecho sem pontuação.  "]),
     ];
 
+    // Held-out excerpts, annotated by hand before the splitter was run on them and never tuned
+    // against its output. They cover abbreviations missing from the built-in lists, initials,
+    // lowercase continuations, units, and cases where a heuristic is expected to fail
+    // (for example "Plan A." and "Anexo I." end sentences but look like initials).
+    private static readonly (SentenceLanguage Language, string[] Sentences)[] HeldOut =
+    [
+        (SentenceLanguage.English, ["Mr. Smith went home. ", "He slept."]),
+        (SentenceLanguage.English, ["The meeting is at 3 p.m. today. ", "Bring snacks."]),
+        (SentenceLanguage.English, ["Ask Dr. Brown. ", "She knows."]),
+        (SentenceLanguage.English, ["I bought apples, pears, etc. ", "Then I left."]),
+        (SentenceLanguage.English, ["The firm is Acme Inc. ", "It sells tools."]),
+        (SentenceLanguage.English, ["See Fig. 3 for details. ", "It shows the flow."]),
+        (SentenceLanguage.English, ["He was born in St. Louis. ", "It rained."]),
+        (SentenceLanguage.English, ["Smith Jr. arrived late. ", "We started."]),
+        (SentenceLanguage.English, ["Prices rose 3.5% in Q1. ", "Sales fell."]),
+        (SentenceLanguage.English, ["She asked, \"Why?\" ", "Nobody answered."]),
+        (SentenceLanguage.English, ["Visit example.com today. ", "It's free."]),
+        (SentenceLanguage.English, ["Approx. 20 people came. ", "Most left early."]),
+        (SentenceLanguage.English, ["He holds a Ph.D. in physics. ", "She does too."]),
+        (SentenceLanguage.English, ["It costs $4.99. ", "Buy two."]),
+        (SentenceLanguage.English, ["The U.S.A. is large. ", "Canada is too."]),
+        (SentenceLanguage.English, ["A. Lincoln spoke. ", "People listened."]),
+        (SentenceLanguage.English, ["Wow!! ", "That was fast. ", "Okay."]),
+        (SentenceLanguage.English, ["(This is a parenthetical sentence.) ", "The next one follows."]),
+        (SentenceLanguage.English, ["The end.\t", "Next one."]),
+        (SentenceLanguage.English, ["We met Prof. Ada Stone at noon. ", "She was kind."]),
+        (SentenceLanguage.English, ["The rate fell by approx. half. ", "No one noticed."]),
+        (SentenceLanguage.English, ["Use the cable, i.e. the red one. ", "Then plug it in."]),
+        (SentenceLanguage.English, ["They arrived at 10 a.m. ", "Lunch was at noon."]),
+        (SentenceLanguage.English, ["Version 2.0 shipped. ", "Version 3.0 is next."]),
+        (SentenceLanguage.English, ["He said \"stop.\" ", "We stopped."]),
+        (SentenceLanguage.English, ["Section 4.2 covers it. ", "Read it first."]),
+        (SentenceLanguage.English, ["Call Mrs. Lee tomorrow. ", "She expects it."]),
+        (SentenceLanguage.English, ["The box weighs 2 kg. ", "It is light."]),
+        (SentenceLanguage.English, ["Plan A. ", "Plan B is worse."]),
+        (SentenceLanguage.English, ["Items cost 5 vs. 7 dollars. ", "Pick one."]),
+        (SentenceLanguage.English, ["Wait… ", "What happened?"]),
+        (SentenceLanguage.English, ["The lab is in Bldg. 4 today. ", "Go there."]),
+        (SentenceLanguage.English, ["It ended in 2019. ", "2020 was calmer."]),
+        (SentenceLanguage.English, ["Read pp. 10–12 tonight. ", "Discuss tomorrow."]),
+        (SentenceLanguage.English, ["E.g. the blue one works. ", "The red one fails."]),
+        (SentenceLanguage.English, ["They moved to the U.K. last year. ", "It rains a lot."]),
+        (SentenceLanguage.English, ["He works at Example Corp. ", "His desk is small."]),
+        (SentenceLanguage.English, ["She works at Example Corp. in Ohio. ", "It is far."]),
+        (SentenceLanguage.English, ["Temperatures hit 40 °C. ", "Stay inside."]),
+        (SentenceLanguage.English, ["Note the entry No. 7 below. ", "It is final."]),
+        (SentenceLanguage.English, ["He said no. ", "Then he left."]),
+        (SentenceLanguage.Portuguese, ["A Sra. Silva chegou. ", "Ela sentou."]),
+        (SentenceLanguage.Portuguese, ["O Prof. Lima falou. ", "Todos ouviram."]),
+        (SentenceLanguage.Portuguese, ["Moro na Av. Paulista. ", "É longe."]),
+        (SentenceLanguage.Portuguese, ["A empresa Exemplo Ltda. abriu. ", "Depois fechou."]),
+        (SentenceLanguage.Portuguese, ["Custa R$ 1.500,00. ", "É caro."]),
+        (SentenceLanguage.Portuguese, ["Veja a fig. 2. ", "Ela mostra tudo."]),
+        (SentenceLanguage.Portuguese, ["Leia o cap. 3 hoje. ", "Amanhã leia o 4."]),
+        (SentenceLanguage.Portuguese, ["Ele chegou às 10h. ", "Saiu às 11h."]),
+        (SentenceLanguage.Portuguese, ["Por ex. uma maçã. ", "Ou uma pera."]),
+        (SentenceLanguage.Portuguese, ["A Exemplo S.A. cresceu. ", "O lucro subiu."]),
+        (SentenceLanguage.Portuguese, ["Isso foi em 300 a.C. e depois mudou. ", "Fim."]),
+        (SentenceLanguage.Portuguese, ["Ele perguntou: \"Você vem?\" ", "Ela disse que sim."]),
+        (SentenceLanguage.Portuguese, ["O vol. 2 saiu. ", "O vol. 3 sai logo."]),
+        (SentenceLanguage.Portuguese, ["Ver p. 10. ", "Depois p. 11."]),
+        (SentenceLanguage.Portuguese, ["Sim. ", "Não. ", "Talvez."]),
+        (SentenceLanguage.Portuguese, ["O Sr. e a Sra. Souza vieram. ", "Foi ótimo."]),
+        (SentenceLanguage.Portuguese, ["Tel.: 1234-5678. ", "Ligue já."]),
+        (SentenceLanguage.Portuguese, ["Acabou!? ", "Sim."]),
+        (SentenceLanguage.Portuguese, ["A obra (ver art. 3) terminou. ", "Fim."]),
+        (SentenceLanguage.Portuguese, ["O Dr. João chegou. ", "A Dra. Ana também."]),
+        (SentenceLanguage.Portuguese, ["A reunião é às 14h30. ", "Não atrase."]),
+        (SentenceLanguage.Portuguese, ["Comprei pão, leite etc. e voltei. ", "Estava frio."]),
+        (SentenceLanguage.Portuguese, ["Comprei pão, leite etc. ", "Depois voltei."]),
+        (SentenceLanguage.Portuguese, ["O índice subiu 2,5%. ", "Ninguém esperava."]),
+        (SentenceLanguage.Portuguese, ["Ela mora no apto. 12 do bloco B. ", "É pequeno."]),
+        (SentenceLanguage.Portuguese, ["Veja o Anexo I. ", "Ele explica tudo."]),
+        (SentenceLanguage.Portuguese, ["Falei com o Pe. Antônio. ", "Ele ajudou."]),
+        (SentenceLanguage.Portuguese, ["O prazo é 15/03. ", "Não há prorrogação."]),
+        (SentenceLanguage.Portuguese, ["O Gen. Souza saiu. ", "A tropa ficou."]),
+        (SentenceLanguage.Portuguese, ["Leia a Lei nº 8.666. ", "Ela trata de licitações."]),
+        (SentenceLanguage.Portuguese, ["Use p. ex. sal grosso. ", "Funciona bem."]),
+        (SentenceLanguage.Portuguese, ["Ele disse: — Vamos embora. ", "E fomos."]),
+        (SentenceLanguage.Portuguese, ["Página 3. ", "Página 4."]),
+        (SentenceLanguage.Portuguese, ["Quanto custa? ", "Custa pouco."]),
+        (SentenceLanguage.Portuguese, ["Ela é Ph.D. em química. ", "Ele também."]),
+        (SentenceLanguage.Portuguese, ["Eram 3 horas... ", "Ninguém veio."]),
+        (SentenceLanguage.Portuguese, ["O jogo terminou 2 a 1. ", "Foi justo."]),
+        (SentenceLanguage.Portuguese, ["A Profa. Rita chegou cedo. ", "Ela abriu a sala."]),
+        (SentenceLanguage.Portuguese, ["Mora em S. Paulo há anos. ", "Gosta da cidade."]),
+        (SentenceLanguage.Portuguese, ["Ele nasceu em 1990. ", "Hoje tem filhos."]),
+    ];
+
     [Theory]
     [InlineData(SentenceLanguage.English, 17)]
     [InlineData(SentenceLanguage.Portuguese, 15)]
     public void GoldBoundaryPrecisionAndRecall(SentenceLanguage language, int boundaryCount)
     {
+        var (matches, predicted, expected) = Score(Gold, language);
+        Assert.Equal(boundaryCount, expected);
+        Report("Development", language, matches, predicted, expected);
+        Assert.Equal(expected, predicted);
+        Assert.Equal(expected, matches);
+    }
+
+    [Theory]
+    // Measured floors: the fewest correct and the most false boundaries currently accepted.
+    // Raise the first and lower the second when the splitter improves. Never relax them.
+    [InlineData(SentenceLanguage.English, 41, 42, 41, 10)]
+    [InlineData(SentenceLanguage.Portuguese, 40, 41, 41, 14)]
+    public void HeldOutBoundariesMeetTheMeasuredBaseline(SentenceLanguage language, int excerpts, int boundaryCount,
+        int minimumCorrect, int maximumFalse)
+    {
+        Assert.Equal(excerpts, HeldOut.Count(row => row.Language == language));
+        var (matches, predicted, expected) = Score(HeldOut, language);
+        Assert.Equal(boundaryCount, expected);
+        Report("Held-out", language, matches, predicted, expected);
+        Assert.True(matches >= minimumCorrect, $"{matches} correct boundaries, at least {minimumCorrect} required.");
+        Assert.True(predicted - matches <= maximumFalse, $"{predicted - matches} false boundaries, at most {maximumFalse} allowed.");
+    }
+
+    private static (int Matches, int Predicted, int Expected) Score(
+        (SentenceLanguage Language, string[] Sentences)[] corpus, SentenceLanguage language)
+    {
         var splitter = new SentenceChunker(language);
         int matches = 0;
         int expected = 0;
         int predicted = 0;
-        foreach (var row in Gold.Where(row => row.Language == language))
+        foreach (var row in corpus.Where(row => row.Language == language))
         {
             var sentences = row.Sentences;
             string text = string.Concat(sentences);
@@ -57,13 +172,15 @@ public sealed class SentenceTests(ITestOutputHelper output)
             matches += actual.SkipLast(1).Count(gold.Contains);
         }
 
-        Assert.Equal(boundaryCount, expected);
+        return (matches, predicted, expected);
+    }
+
+    private void Report(string corpus, SentenceLanguage language, int matches, int predicted, int expected)
+    {
         double precision = predicted == 0 ? 0 : (double)matches / predicted;
         double recall = (double)matches / expected;
-        output.WriteLine("{0}: {1}/{2} precision ({3:P1}), {1}/{4} recall ({5:P1})",
-            language, matches, predicted, precision, expected, recall);
-        Assert.Equal(1.0, precision);
-        Assert.Equal(1.0, recall);
+        output.WriteLine("{0} {1}: {2}/{3} precision ({4:P1}), {2}/{5} recall ({6:P1})",
+            corpus, language, matches, predicted, precision, expected, recall);
     }
 
     [Fact]
