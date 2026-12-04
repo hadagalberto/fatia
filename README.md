@@ -1,6 +1,6 @@
 # Fatia
 
-Fatia splits source text into chunks for retrieval in .NET 10. Use the recursive splitter for plain text, the sentence splitter for Portuguese and English, or the structure-aware splitters for Markdown and source code.
+Fatia splits source text into chunks and ranks documents with lexical search in .NET 10. Use the recursive splitter for plain text, the sentence splitter for Portuguese and English, or the structure-aware splitters for Markdown and source code.
 
 ~~~csharp
 using Fatia;
@@ -17,6 +17,8 @@ foreach (var chunk in chunks)
 [6,10) beta
 ~~~
 
-See the [chunking guide](docs/chunking.md) for length budgets, source metadata, and known limitations. `Fatia.Vectors`, `Fatia.Extensions.AI`, and the CLI have project scaffolds for later milestones. Packing produces the `Fatia` library.
+Use the [chunking guide](docs/chunking.md) for length budgets and source metadata. The [lexical retrieval guide](docs/lexical.md) shows how to index and search chunks with Portuguese or English analysis, BM25 scoring, phrase and prefix queries, and metadata filters.
+
+`Fatia.Vectors`, `Fatia.Extensions.AI`, and the CLI have project scaffolds for later milestones. Packing produces the `Fatia` library.
 
 [Leia em português](README.pt-BR.md).

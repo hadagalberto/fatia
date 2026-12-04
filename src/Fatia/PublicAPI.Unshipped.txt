@@ -39,6 +39,47 @@ Fatia.IChunker.Split(string! text, Fatia.ChunkOptions! options) -> System.Collec
 Fatia.ILengthFunction
 Fatia.ILengthFunction.GetLength(System.ReadOnlySpan<char> text) -> int
 Fatia.LengthFunctions
+Fatia.Lexical.AnalysisLanguage
+Fatia.Lexical.AnalysisLanguage.English = 1 -> Fatia.Lexical.AnalysisLanguage
+Fatia.Lexical.AnalysisLanguage.None = 0 -> Fatia.Lexical.AnalysisLanguage
+Fatia.Lexical.AnalysisLanguage.Portuguese = 2 -> Fatia.Lexical.AnalysisLanguage
+Fatia.Lexical.AnalyzedToken
+Fatia.Lexical.AnalyzedToken.Position.get -> int
+Fatia.Lexical.AnalyzedToken.Surface.get -> string!
+Fatia.Lexical.AnalyzedToken.Term.get -> string!
+Fatia.Lexical.Bm25Options
+Fatia.Lexical.Bm25Options.B.get -> double
+Fatia.Lexical.Bm25Options.Bm25Options(Fatia.Lexical.Bm25Variant variant = Fatia.Lexical.Bm25Variant.Bm25, double k1 = 1.2, double b = 0.75, double? delta = null) -> void
+Fatia.Lexical.Bm25Options.Delta.get -> double
+Fatia.Lexical.Bm25Options.K1.get -> double
+Fatia.Lexical.Bm25Options.Variant.get -> Fatia.Lexical.Bm25Variant
+Fatia.Lexical.Bm25Variant
+Fatia.Lexical.Bm25Variant.Bm25 = 0 -> Fatia.Lexical.Bm25Variant
+Fatia.Lexical.Bm25Variant.Bm25L = 2 -> Fatia.Lexical.Bm25Variant
+Fatia.Lexical.Bm25Variant.Bm25Plus = 1 -> Fatia.Lexical.Bm25Variant
+Fatia.Lexical.LexicalHit
+Fatia.Lexical.LexicalHit.Id.get -> string!
+Fatia.Lexical.LexicalHit.Score.get -> double
+Fatia.Lexical.LexicalIndex
+Fatia.Lexical.LexicalIndex.Add(string! id, System.Collections.Generic.IReadOnlyDictionary<string!, string!>! fields, System.Collections.Generic.IReadOnlyDictionary<string!, string!>? metadata = null) -> void
+Fatia.Lexical.LexicalIndex.Analyzer.get -> Fatia.Lexical.TextAnalyzer!
+Fatia.Lexical.LexicalIndex.Count.get -> int
+Fatia.Lexical.LexicalIndex.Delete(string! id) -> bool
+Fatia.Lexical.LexicalIndex.LexicalIndex(Fatia.Lexical.TextAnalyzer? analyzer = null, System.Collections.Generic.IReadOnlyDictionary<string!, double>? fieldBoosts = null) -> void
+Fatia.Lexical.LexicalIndex.Save(System.IO.Stream! destination) -> void
+Fatia.Lexical.LexicalIndex.Search(string! text, int limit = 10, Fatia.Lexical.LexicalMatch match = Fatia.Lexical.LexicalMatch.Terms, string? field = null, System.Collections.Generic.IReadOnlyDictionary<string!, string!>? filter = null, Fatia.Lexical.Bm25Options? scoring = null) -> System.Collections.Generic.IReadOnlyList<Fatia.Lexical.LexicalHit!>!
+Fatia.Lexical.LexicalIndex.Update(string! id, System.Collections.Generic.IReadOnlyDictionary<string!, string!>! fields, System.Collections.Generic.IReadOnlyDictionary<string!, string!>? metadata = null) -> bool
+Fatia.Lexical.LexicalMatch
+Fatia.Lexical.LexicalMatch.Phrase = 1 -> Fatia.Lexical.LexicalMatch
+Fatia.Lexical.LexicalMatch.Prefix = 2 -> Fatia.Lexical.LexicalMatch
+Fatia.Lexical.LexicalMatch.Terms = 0 -> Fatia.Lexical.LexicalMatch
+Fatia.Lexical.TextAnalyzer
+Fatia.Lexical.TextAnalyzer.Analyze(string! text) -> System.Collections.Generic.IReadOnlyList<Fatia.Lexical.AnalyzedToken!>!
+Fatia.Lexical.TextAnalyzer.FoldAccents.get -> bool
+Fatia.Lexical.TextAnalyzer.Language.get -> Fatia.Lexical.AnalysisLanguage
+Fatia.Lexical.TextAnalyzer.RemoveStopWords.get -> bool
+Fatia.Lexical.TextAnalyzer.Stem.get -> bool
+Fatia.Lexical.TextAnalyzer.TextAnalyzer(Fatia.Lexical.AnalysisLanguage language = Fatia.Lexical.AnalysisLanguage.None, bool foldAccents = true, bool removeStopWords = true, bool stem = true) -> void
 Fatia.MarkdownChunker
 Fatia.MarkdownChunker.MarkdownChunker() -> void
 Fatia.MarkdownChunker.Split(string! text, Fatia.ChunkOptions! options) -> System.Collections.Generic.IReadOnlyList<Fatia.Chunk!>!
@@ -56,3 +97,4 @@ Fatia.SentenceLanguage.Portuguese = 1 -> Fatia.SentenceLanguage
 static Fatia.LengthFunctions.Characters.get -> Fatia.ILengthFunction!
 static Fatia.LengthFunctions.Tokens(string! encoding) -> Fatia.ILengthFunction!
 static Fatia.LengthFunctions.Words.get -> Fatia.ILengthFunction!
+static Fatia.Lexical.LexicalIndex.Load(System.IO.Stream! source) -> Fatia.Lexical.LexicalIndex!

@@ -1,6 +1,6 @@
 # Fatia
 
-Fatia divide textos em trechos para recuperação de informação no .NET 10. Use o divisor recursivo para texto simples, o divisor de frases para português e inglês, ou os divisores para Markdown e código-fonte.
+Fatia divide textos em trechos e classifica documentos com busca lexical no .NET 10. Use o divisor recursivo para texto simples, o divisor de frases para português e inglês, ou os divisores para Markdown e código-fonte.
 
 ~~~csharp
 using Fatia;
@@ -17,4 +17,6 @@ Olá!
 Tudo certo?
 ~~~
 
-O [guia de segmentação](docs/chunking.md) explica os limites, os metadados e as restrições conhecidas. Os projetos `Fatia.Vectors`, `Fatia.Extensions.AI` e a CLI têm a estrutura inicial para as próximas etapas.
+O [guia de segmentação](docs/chunking.md) explica os limites e os metadados dos trechos. O [guia de busca lexical](docs/lexical.md) mostra como indexá-los e consultá-los com análise em português ou inglês, pontuação BM25, consultas por frase e prefixo e filtros de metadados.
+
+Os projetos `Fatia.Vectors`, `Fatia.Extensions.AI` e a CLI têm a estrutura inicial para as próximas etapas.

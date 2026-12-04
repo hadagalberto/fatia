@@ -1,6 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
-    <Description>Offset-exact, Unicode-aware document chunkers for .NET.</Description>
+    <Description>Offset-exact document chunking and Portuguese and English lexical retrieval for .NET.</Description>
     <PackageReadmeFile>README.md</PackageReadmeFile>
     <IncludeSymbols>true</IncludeSymbols>
     <SymbolPackageFormat>snupkg</SymbolPackageFormat>
@@ -11,5 +11,8 @@
     <PackageReference Include="Microsoft.ML.Tokenizers.Data.Cl100kBase" />
     <PackageReference Include="Microsoft.ML.Tokenizers.Data.O200kBase" />
     <None Include="../../README.md" Pack="true" PackagePath="/" />
+    <EmbeddedResource Include="AnalysisData/CaseFolding.txt;AnalysisData/portuguese.rslp;AnalysisData/portuguese-stop.txt" />
+    <InternalsVisibleTo Include="Fatia.Tests" />
+    <None Update="AnalysisData/*-LICENSE.txt;AnalysisData/*-NOTICE.txt" Pack="true" PackagePath="licenses/" />
   </ItemGroup>
 </Project>

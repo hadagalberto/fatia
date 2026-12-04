@@ -6,3 +6,6 @@
 - Added recursive, Portuguese and English sentence, CommonMark with GFM tables, and source-code splitters.
 - Added character, word, custom, cl100k_base, and o200k_base length budgets.
 - Added Linux, Windows, and macOS CI for build, format, tests, coverage, and packing.
+- Added Portuguese RSLP and English Porter2 analysis with Unicode normalization, case and accent folding, and stop-word filtering.
+- Added an incrementally updated inverted index with BM25, BM25+, BM25L, boosted fields, phrase and prefix queries, and metadata filters.
+- Added versioned SHA-256-checked lexical snapshots, stemmer reference vocabularies, and score comparisons against Lucene.Net 4.8.

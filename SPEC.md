@@ -27,6 +27,12 @@ Milestone 1 preserves whitespace and emits nonempty, ordered source slices. Chun
 - Inverted index with BM25 (Robertson/Sparck Jones; parameters k1, b), BM25+ and BM25L variants (cite Lv & Zhai 2011). Field boosts, phrase and prefix queries, filters on metadata, incremental add/delete/update, serialisation to a versioned binary file with checksums (corruption test: flipped bytes are detected, never silently accepted).
 - Differential test against Lucene.Net 4.8 `BM25Similarity` on the same analysed corpus: identical top-k ranking and scores within a documented tolerance (Lucene encodes document length lossily; replicate or document the difference).
 
+Milestone 2 uses a Unicode scalar tokenizer tailored to Portuguese and English and preserves token positions through stop-word removal so phrase queries retain their original distances. RSLP receives the case-folded token with its accents because its suffixes and exceptions distinguish accented forms. Optional accent folding applies to the resulting stem and to the surface form used for prefix matching.
+
+Field statistics count live documents with indexed tokens in the field, and scoring uses exact retained-token counts to avoid quantizing lengths. Query terms are distinct, field scores are added with their boosts, and filters use ordinal metadata equality without changing corpus statistics. A phrase stays within a single field and matches relative analyzed positions. A prefix uses the union of postings for its normalized surface forms so each indexed occurrence contributes once.
+
+Version 1 snapshots store analyzer settings, boosts, analyzed positions, terms, surfaces, and metadata. Persisting analyzed tokens avoids changing postings during load. SHA-256 covers the header and payload to detect damage, and the encoded payload has a 64 MiB limit. The [lexical retrieval guide](docs/lexical.md) specifies the binary layout, differential tolerances, and known limitations.
+
 ## Vector retrieval
 
 - Exact search over float32 vectors with `System.Numerics.Tensors.TensorPrimitives` (cosine, dot, L2), top-k with a bounded heap, multi-threaded option.

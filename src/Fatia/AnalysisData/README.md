@@ -1,0 +1,6 @@
+# Analyzer data provenance
+
+- `CaseFolding.txt` is the Unicode 17.0.0 case mapping table, distributed under the Unicode License v3 in `Unicode-LICENSE.txt`. [Unicode UCD](https://www.unicode.org/Public/17.0.0/ucd/CaseFolding.txt)
+- `portuguese.rslp` is the rule table for the Orengo and Huyck algorithm from Apache Lucene 9.12.3. It is distributed under Apache-2.0 with `Lucene-LICENSE.txt` and `Lucene-NOTICE.txt`. [Lucene rule table](https://raw.githubusercontent.com/apache/lucene/releases/lucene/9.12.3/lucene/analysis/common/src/resources/org/apache/lucene/analysis/pt/portuguese.rslp)
+- `portuguese-stop.txt` is the BSD-3-Clause Snowball Portuguese list distributed with Apache Lucene 9.12.3. The copyright, license, and attribution are included in the file header and the Lucene license and notice. [Lucene copy](https://raw.githubusercontent.com/apache/lucene/releases/lucene/9.12.3/lucene/analysis/common/src/resources/org/apache/lucene/analysis/snowball/portuguese_stop.txt), [Snowball license](https://snowballstem.org/license.html)
+- Fatia's Porter2 implementation follows Snowball English. The applicable BSD-3-Clause notice is included as `Snowball-LICENSE.txt`. [Snowball English algorithm](https://snowballstem.org/algorithms/english/stemmer.html), [Snowball source license](https://github.com/snowballstem/snowball/blob/master/COPYING)

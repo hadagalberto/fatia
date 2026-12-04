@@ -8,11 +8,14 @@
   <ItemGroup>
     <PackageReference Include="coverlet.MTP" PrivateAssets="all" />
     <PackageReference Include="FsCheck.Xunit.v3" />
+    <PackageReference Include="Lucene.Net" />
+    <PackageReference Include="Lucene.Net.Analysis.Common" />
     <PackageReference Include="Microsoft.CodeAnalysis.CSharp" PrivateAssets="all" />
     <PackageReference Include="xunit.v3" />
     <ProjectReference Include="../../src/Fatia/Fatia.csproj" />
     <Using Include="Xunit" />
     <None Update="Fixtures/*.json" CopyToOutputDirectory="PreserveNewest" />
+    <None Update="Fixtures/stemming/*" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../../README*.md;../../docs/*.md" Link="Documentation/%(Filename)%(Extension)"
           CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
