@@ -3,10 +3,15 @@ namespace Fatia;
 /// <summary>Groups English or Portuguese sentences using punctuation, abbreviations and list markers.</summary>
 public sealed class SentenceChunker : IChunker
 {
-    private static readonly string[] EnglishAbbreviations = ["mr", "mrs", "ms", "dr", "prof", "e.g", "i.e", "vs", "no"];
+    // Titles and other abbreviations that usually precede a capitalized word. A period followed by
+    // a lowercase word or by a number after an alphabetic word is handled by general rules, so
+    // "Inc.", "etc.", "Fig. 3" and "No. 7" need no entry here and can still end a sentence.
+    private static readonly string[] EnglishAbbreviations =
+        ["mr", "mrs", "ms", "dr", "prof", "st", "rev", "gen", "col", "capt", "lt", "sgt", "gov", "sen", "rep", "hon",
+         "e.g", "i.e", "vs"];
     private static readonly string[] PortugueseAbbreviations =
-        ["sr", "sra", "srta", "dr", "dra", "prof", "profa", "art", "pág", "cap", "n", "nº", "n.º", "ex"];
-    private static readonly string[] ContextualAbbreviations = ["inc", "ltd", "corp", "etc"];
+        ["sr", "sra", "srta", "dr", "dra", "prof", "profa", "av", "pe", "gen", "cel", "ten", "sto", "sta",
+         "exmo", "exma", "ilmo", "ilma", "art", "pág", "cap", "n", "nº", "n.º", "ex"];
     private readonly string[] abbreviations;
 
     public SentenceChunker(SentenceLanguage language)
@@ -109,10 +114,32 @@ public sealed class SentenceChunker : IChunker
         }
 
         var word = source[start..mark];
-        return !IsNumberedMarker(source, start, word) &&
+        // A sentence rarely starts with a lowercase word, so "p.m. today", "Ph.D. in" and
+        // "Ltda. abriu" continue. An alphabetic word followed by a number is a reference
+        // such as "Fig. 3", "vol. 2" or "No. 7".
+        return !followedByLower &&
+            !(!following.IsEmpty && char.IsAsciiDigit(following[0]) && IsAlphabetic(word)) &&
+            !IsNumberedMarker(source, start, word) &&
             !ContainsAbbreviation(abbreviations, word) &&
-            !(followedByLower && ContainsAbbreviation(ContextualAbbreviations, word)) &&
             !IsDottedInitialism(word);
+    }
+
+    private static bool IsAlphabetic(ReadOnlySpan<char> word)
+    {
+        if (word.IsEmpty)
+        {
+            return false;
+        }
+
+        foreach (char character in word)
+        {
+            if (!char.IsLetter(character))
+            {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     private static bool ContainsAbbreviation(string[] abbreviations, ReadOnlySpan<char> word)

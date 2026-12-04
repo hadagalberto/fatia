@@ -20,3 +20,4 @@
 - Added a manually dispatched dry-run package workflow.
 - Fixed C# chunking for multiline verbatim interpolated strings written with `@$`.
 - Fixed filtered VectorData retrieval to honor the order definition returned by the caller.
+- Fixed sentence boundaries after abbreviations followed by a lowercase word or a number (`p.m. today`, `Ph.D. in`, `Fig. 3`) and added common titles; gated on a held-out annotated corpus.

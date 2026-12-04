@@ -138,8 +138,8 @@ public sealed class SentenceTests(ITestOutputHelper output)
     [Theory]
     // Measured floors: the fewest correct and the most false boundaries currently accepted.
     // Raise the first and lower the second when the splitter improves. Never relax them.
-    [InlineData(SentenceLanguage.English, 41, 42, 41, 10)]
-    [InlineData(SentenceLanguage.Portuguese, 40, 41, 41, 14)]
+    [InlineData(SentenceLanguage.English, 41, 42, 42, 1)]
+    [InlineData(SentenceLanguage.Portuguese, 40, 41, 41, 1)]
     public void HeldOutBoundariesMeetTheMeasuredBaseline(SentenceLanguage language, int excerpts, int boundaryCount,
         int minimumCorrect, int maximumFalse)
     {
