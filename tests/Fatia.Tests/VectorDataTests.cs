@@ -194,6 +194,44 @@ public sealed class VectorDataTests
         await Assert.ThrowsAsync<ObjectDisposedException>(() => collection.CollectionExistsAsync(Token));
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task CancellingWhileTheLastRecordIsExcludedCancelsEnumeration(bool search)
+    {
+        // The VectorData GetAsync and SearchAsync contracts monitor the caller's
+        // token for cancellation. This filter cancels deterministically during
+        // the final evaluation, without producing any results to iterate over.
+        // https://learn.microsoft.com/dotnet/api/microsoft.extensions.vectordata.vectorstorecollection-2
+        using var collection = MakeCollection();
+        using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(Token);
+        await collection.EnsureCollectionExistsAsync(Token);
+        await collection.UpsertAsync(New(1, "excluded", [1, 0]), Token);
+        var error = await Assert.ThrowsAnyAsync<OperationCanceledException>(async () =>
+        {
+            if (search)
+            {
+                await using var results = collection.SearchAsync(new float[] { 1, 0 }, 1,
+                    new() { Filter = _ => CancelAndExclude(cancellation) }, cancellation.Token)
+                    .GetAsyncEnumerator(cancellation.Token);
+                Assert.False(await results.MoveNextAsync());
+            }
+            else
+            {
+                await using var results = collection.GetAsync(_ => CancelAndExclude(cancellation), 1,
+                    cancellationToken: cancellation.Token).GetAsyncEnumerator(cancellation.Token);
+                Assert.False(await results.MoveNextAsync());
+            }
+        });
+        Assert.Equal(cancellation.Token, error.CancellationToken);
+    }
+
+    private static bool CancelAndExclude(CancellationTokenSource cancellation)
+    {
+        cancellation.Cancel();
+        return false;
+    }
+
     [Fact]
     public async Task ParallelBatchesAndEnumerationUseConsistentSnapshots()
     {

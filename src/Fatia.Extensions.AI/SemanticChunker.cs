@@ -46,8 +46,7 @@ public sealed class SemanticChunker
     private async Task<double[]> EmbedAsync(string text, IReadOnlyList<int> ends, CancellationToken cancellationToken)
     {
         var gaps = new double[ends.Count - 1];
-        float[]? previous = null;
-        double previousNorm = 0;
+        double[]? previous = null;
         int offset = 0;
         while (offset < ends.Count)
         {
@@ -76,37 +75,56 @@ public sealed class SemanticChunker
                 }
 
                 ReadOnlySpan<float> vector = embedding.Vector.Span;
-                previous ??= new float[vector.Length];
+                previous ??= new double[vector.Length];
                 if (vector.Length != previous.Length)
                 {
                     throw new InvalidOperationException("The embedding generator returned inconsistent vector dimensions.");
                 }
 
-                double dot = 0, squares = 0;
-                for (int i = 0; i < vector.Length; i++)
-                {
-                    double coordinate = vector[i];
-                    dot += previous[i] * coordinate;
-                    squares += coordinate * coordinate;
-                }
-
-                if (squares == 0 || !double.IsFinite(squares))
-                {
-                    throw new InvalidOperationException("Semantic chunking requires finite, nonzero embeddings.");
-                }
-
-                double norm = Math.Sqrt(squares);
+                double distance = MeasureGapAndReplacePrevious(vector, previous);
                 if (offset > 0)
                 {
-                    gaps[offset - 1] = 1 - Math.Clamp(dot / (previousNorm * norm), -1, 1);
+                    gaps[offset - 1] = distance;
                 }
-
-                vector.CopyTo(previous);
-                previousNorm = norm;
             }
         }
 
         return gaps;
+    }
+
+    private static double MeasureGapAndReplacePrevious(ReadOnlySpan<float> vector, Span<double> previous)
+    {
+        double scale = 0;
+        foreach (double coordinate in vector)
+        {
+            scale = Math.Max(scale, Math.Abs(coordinate));
+        }
+
+        if (scale == 0 || !double.IsFinite(scale))
+        {
+            throw new InvalidOperationException("Semantic chunking requires finite, nonzero embeddings.");
+        }
+
+        double squares = 0;
+        foreach (double coordinate in vector)
+        {
+            double scaled = coordinate / scale;
+            squares += scaled * scaled;
+        }
+
+        // For unit vectors, half the squared Euclidean distance equals 1 - cosine.
+        // Scaling before normalizing gives identical components for identical directions.
+        double norm = Math.Sqrt(squares);
+        double distance = 0;
+        for (int i = 0; i < vector.Length; i++)
+        {
+            double unit = (vector[i] / scale) / norm;
+            double delta = unit - previous[i];
+            distance += delta * delta;
+            previous[i] = unit;
+        }
+
+        return Math.Min(0.5 * distance, 2);
     }
 
     private bool[] SelectBreaks(double[] gaps)

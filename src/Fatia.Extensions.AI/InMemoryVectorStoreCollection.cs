@@ -164,6 +164,8 @@ public sealed class InMemoryVectorStoreCollection<TKey, TRecord> : VectorStoreCo
             cancellationToken.ThrowIfCancellationRequested();
             yield return Copy(entry, includeVectors);
         }
+
+        cancellationToken.ThrowIfCancellationRequested();
     }
 
     public override Task UpsertAsync(TRecord record, CancellationToken cancellationToken = default) =>
@@ -287,6 +289,7 @@ public sealed class InMemoryVectorStoreCollection<TKey, TRecord> : VectorStoreCo
             }
         }
 
+        cancellationToken.ThrowIfCancellationRequested();
         foreach (var match in best.DrainBestFirst().Skip(skip))
         {
             cancellationToken.ThrowIfCancellationRequested();

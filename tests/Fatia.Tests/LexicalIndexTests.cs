@@ -4,6 +4,47 @@ namespace Fatia.Tests;
 
 public sealed class LexicalIndexTests
 {
+    [Fact]
+    public void LongPhraseDoesNotAllocateAQuerySizedArrayForEachCandidate()
+    {
+        // Only the complete ordered sequence can match. The decoys contain
+        // the final term so they are lexical candidates but too short for the phrase.
+        const string field = "body";
+        string query = string.Concat(Enumerable.Repeat("quartz ", 6_000)) + "slate";
+        var index = new LexicalIndex();
+        index.Add("match", new Dictionary<string, string> { [field] = query });
+        for (int i = 0; i < 96; i++)
+        {
+            index.Add(FormattableString.Invariant($"decoy-{i}"), new Dictionary<string, string> { [field] = "slate" });
+        }
+
+        long before = GC.GetAllocatedBytesForCurrentThread();
+        var hits = index.Search(query, match: LexicalMatch.Phrase);
+        long allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+        Assert.Equal("match", Assert.Single(hits).Id);
+        Assert.InRange(allocated, 0, 2 * 1024 * 1024);
+    }
+
+    [Fact]
+    public void RepeatedTermNearMatchesDoNotHideAnExactPhrase()
+    {
+        // An occurrence needs exactly N consecutive quartz tokens followed by
+        // slate. In the decoy, slate precedes all the quartz tokens.
+        bool timePerformance = Environment.GetEnvironmentVariable("FATIA_ASSERT_PERFORMANCE") == "1";
+        int count = timePerformance ? 24_000 : 192;
+        string repeated = string.Concat(Enumerable.Repeat("quartz ", count));
+        string query = repeated + "slate";
+        var index = new LexicalIndex();
+        index.Add("decoy", new Dictionary<string, string> { ["body"] = "slate " + repeated + repeated });
+        index.Add("match", new Dictionary<string, string> { ["body"] = "quartz " + query });
+        var started = System.Diagnostics.Stopwatch.StartNew();
+        Assert.Equal("match", Assert.Single(index.Search(query, match: LexicalMatch.Phrase)).Id);
+        if (timePerformance)
+        {
+            Assert.True(started.Elapsed < TimeSpan.FromSeconds(2), $"Phrase lookup took {started.Elapsed}.");
+        }
+    }
+
     [Theory]
     [InlineData(Bm25Variant.Bm25)]
     [InlineData(Bm25Variant.Bm25Plus)]

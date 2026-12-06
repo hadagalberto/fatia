@@ -8,18 +8,20 @@ Packages: `Fatia` (chunking + analysis + BM25 + fusion + metrics), `Fatia.Vector
 
 ## Chunking
 
-Every chunk carries `(Start, End)` offsets into the original string (UTF-16) and, on request, UTF-8 byte offsets; `original[Start..End] == chunk.Text` always holds (property test) unless the chunker is explicitly configured to normalise whitespace, in which case the mapping is still exact.
+Every chunk carries `(Start, End)` offsets into the original string (UTF-16) and, on request, UTF-8 byte offsets. The property tests verify that `original[Start..End] == chunk.Text`.
 
 Milestone 1 preserves whitespace and emits nonempty, ordered source slices. Chunk size and overlap use the chosen length function. Size may be exceeded by an indivisible grapheme, which is emitted on its own so the source and its grapheme boundaries can be preserved together. Overlap is an upper bound and may shrink to keep a fitting structural block whole. UTF-8 offsets use .NET replacement encoding for malformed UTF-16.
 
 - Length functions: characters, words, or tokens via `Microsoft.ML.Tokenizers` (o200k_base, cl100k_base) with a pluggable `ILengthFunction`. Token counts must match the tokenizer exactly at chunk boundaries.
 - Chunkers:
-  - recursive separator splitter (configurable separator hierarchy), with size + overlap, never splitting inside a surrogate pair or a grapheme cluster (use `StringInfo`/`System.Text.Rune`);
+  - recursive separator splitter (configurable separator hierarchy), with size + overlap, never splitting inside a surrogate pair or a Unicode 17.0 extended grapheme cluster;
   - sentence splitter for Portuguese and English with abbreviation lists ("Sr.", "Dra.", "art.", "nº", "e.g.", "Inc."), decimals, ellipses, quotes, list markers; evaluated on a hand-written synthetic corpus with gold boundaries (precision/recall reported in docs, CI gate on a measured baseline that may only go up);
   - Markdown-aware splitter (CommonMark headings, code fences, and lists, plus GFM pipe tables kept whole when they fit; document-level heading path attached as metadata). CommonMark does not define tables; use the GFM extension. Markdig provides parser source spans so the splitter can preserve the source without re-rendering it. Test with relevant published examples from both specifications;
   - code-aware splitter for C#, Python, TypeScript, Java, Go using brace/indentation heuristics (documented as heuristics, with known failure cases listed);
   - semantic splitter: cut where embedding similarity between adjacent sentence windows drops (percentile/stddev/gradient thresholds), with an `IEmbeddingGenerator` and a deterministic fake for tests.
 - Chunk metadata: source id, ordinal, heading path, page (if supplied), token count, hash.
+
+All chunk writers use Unicode 17.0 extended grapheme boundaries. The ASCII path uses `StringInfo`. The Unicode path uses `Rune` and embedded Unicode data because the .NET 10 implementation predates newer boundary rules, including Indic conjuncts. The published Unicode conformance cases and a rule-based test oracle check both paths.
 
 Milestone 3 places the async semantic splitter in `Fatia.Extensions.AI` to keep the embedding abstraction dependency out of the core package. It batches windows from consecutive sentences, compares cosine distances, and uses the existing chunk writer to preserve source slices, budgets, and metadata. Topic breaks reset overlap to keep each segment within its topic. The [semantic chunking guide](docs/semantic.md) defines the threshold rules.
 
@@ -33,7 +35,7 @@ Milestone 2 uses a Unicode scalar tokenizer tailored to Portuguese and English a
 
 Field statistics count live documents with indexed tokens in the field, and scoring uses exact retained-token counts to avoid quantizing lengths. Query terms are distinct, field scores are added with their boosts, and filters use ordinal metadata equality without changing corpus statistics. A phrase stays within a single field and matches relative analyzed positions. A prefix uses the union of postings for its normalized surface forms so each indexed occurrence contributes once.
 
-Version 1 snapshots store analyzer settings, boosts, analyzed positions, terms, surfaces, and metadata. Persisting analyzed tokens avoids changing postings during load. SHA-256 covers the header and payload to detect damage, and the encoded payload has a 64 MiB limit. The [lexical retrieval guide](docs/lexical.md) specifies the binary layout, differential tolerances, and known limitations.
+Version 1 snapshots store analyzer settings, boosts, analyzed positions, terms, surfaces, and metadata. Persisting analyzed tokens avoids changing postings during load. SHA-256 covers the header and payload to detect damage, and the encoded payload has a 64 MiB limit. Both snapshot loaders verify the available length on seekable streams and buffer incrementally on nonseekable streams so a header alone cannot trigger a full-sized allocation. The [lexical retrieval guide](docs/lexical.md) specifies the binary layout, differential tolerances, and known limitations.
 
 ## Vector retrieval
 
@@ -69,7 +71,7 @@ Milestone 4 uses explicit typed field mapping and a caller-provided record copie
 - net10.0, nullable, warnings as errors, analyzers, PublicApiAnalyzers, SourceLink, deterministic; no native dependencies; `IsAotCompatible=true` where possible with an AOT smoke test.
 - Tests: xunit v3, FsCheck property tests (offset invariants, any input never throws unexpected exception types, index serialise/deserialise round-trip), differential vs Lucene.Net, reference vocabularies for stemmers, coverage ≥ 90 % lines enforced in CI.
 - Benchmarks (BenchmarkDotNet, opt-in): chunking MB/s, indexing docs/s, query latency, HNSW build and QPS vs recall; results in docs.
-- CI (GitHub Actions): ubuntu, windows, macos; build, format check, tests, coverage gate, eval gates, pack (artifacts only), AOT smoke.
+- CI (GitHub Actions) runs on pushes, pull requests, and manual dispatch. Linux, Windows, and macOS run the build, format check, tests, coverage and evaluation gates, and pack to artifacts. Linux also runs the AOT smoke test. Jobs cache NuGet dependencies by platform and project inputs.
 - Docs: README (en) + README.pt-BR.md; docs per area (chunkers with examples of output, analyzers/stemmers, BM25 math, HNSW parameters and recall curves, fusion, evaluation), limitations, CHANGELOG. Every README code sample compiled and run by a test.
 - Only synthetic or permissively licensed data (cite licence) in the repo. Nothing published to NuGet; release workflow only via `workflow_dispatch`, dry run by default.
 

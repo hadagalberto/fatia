@@ -99,7 +99,7 @@ The floors sit one percentage point below the Windows x64 measurements to absorb
 
 ## Snapshot format
 
-`Save` and `Load` operate from the stream's current position and leave it open. A v1 snapshot consists of the eight bytes `FATIAHNS`, a little-endian int32 version (1), a little-endian int32 payload length, the payload, and a 32-byte SHA-256 checksum over the header and payload. The payload is limited to 64 MiB. The reader rejects trailing bytes, invalid structure, and checksum mismatches.
+`Save` and `Load` operate from the stream's current position and leave it open. A v1 snapshot consists of the eight bytes `FATIAHNS`, a little-endian int32 version (1), a little-endian int32 payload length, the payload, and a 32-byte SHA-256 checksum over the header and payload. The payload is limited to 64 MiB. The reader checks for truncation before allocating the payload on seekable streams and buffers only bytes read on nonseekable streams. It rejects trailing bytes, invalid structure, and checksum mismatches.
 
 All multi-byte fields below are little-endian. Integers are int32 unless otherwise stated.
 

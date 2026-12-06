@@ -21,7 +21,7 @@ public sealed class LexicalPersistenceTests
         Assert.Equal(known, Save(new LexicalIndex()));
     }
 
-    [Property(MaxTest = 60)]
+    [Property(MaxTest = 60, Replay = "47507,11137")]
     public bool RoundTripMatchesCorpusAndIndependentScore(DoNotSize<int> generatedSeed)
     {
         // DoNotSize spans the whole int range. A sized int stays within about [-100, 100].

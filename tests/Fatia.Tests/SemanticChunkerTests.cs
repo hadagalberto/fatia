@@ -68,6 +68,22 @@ public sealed class SemanticChunkerTests
         }
     }
 
+    [Theory]
+    [InlineData(SemanticThreshold.Percentile)]
+    [InlineData(SemanticThreshold.StandardDeviation)]
+    [InlineData(SemanticThreshold.Gradient)]
+    public async Task PositiveRescalingCannotCreateATopicBreak(SemanticThreshold threshold)
+    {
+        // Every vector points in direction (1,1). Normalizing removes the scale,
+        // giving cosine 1 and distances and distance gradients all equal to zero.
+        const string source = "First. Second. Third. Fourth.";
+        using var fake = new FakeEmbeddingGenerator(text => text[0] == 'F' ? [3, 3] : [1, 1]);
+        var chunker = new SemanticChunker(fake, new SemanticChunkerOptions(threshold, thresholdValue: 0.5,
+            windowRadius: 0, batchSize: 2));
+        var chunks = await chunker.SplitAsync(source, new ChunkOptions(source.Length), TestContext.Current.CancellationToken);
+        Assert.Equal(source, Assert.Single(chunks).Text);
+    }
+
     [Fact]
     public async Task CancellationReachesGeneratorAndPrecancelledRequestsDoNotEmbed()
     {

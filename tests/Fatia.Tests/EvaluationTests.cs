@@ -91,6 +91,9 @@ public sealed class EvaluationTests
     [InlineData("q 0 doc 2147483648")]
     [InlineData("q 0 doc")]
     [InlineData("q 0 doc 1\nq 0 doc 1")]
+    [InlineData("q 0 doc 1\0")]
+    [InlineData("q 0 d\0oc 1")]
+    [InlineData("# comment\0")]
     public void InvalidQrelsFailWithLineContext(string content)
     {
         using var input = new StringReader("\n" + content);
@@ -104,10 +107,31 @@ public sealed class EvaluationTests
     [InlineData("q Q0 doc 1 0,25 run")]
     [InlineData("q Q0 doc 1 1")]
     [InlineData("q Q0 doc 1 1 run\nq Q0 doc 2 2 run")]
+    [InlineData("q Q0 doc 1 1\0 run")]
+    [InlineData("q Q0 doc 1 1 ru\0n")]
+    [InlineData("# comment\0")]
     public void InvalidRunsFailWithLineContext(string content)
     {
         using var input = new StringReader(content);
         Assert.Contains("line", Assert.Throws<FormatException>(() => TrecReader.ReadRun(input)).Message,
             StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData(true, "q 0 doc 1")]
+    [InlineData(false, "q Q0 doc 1 1 run")]
+    public void ExtraColumnsDoNotAllocatePerField(bool judgments, string prefix)
+    {
+        // NIST's formats specify fixed-length rows and forbid NUL anywhere in the file.
+        // https://github.com/usnistgov/trec_eval/blob/main/formats.c
+        // The line is already buffered. Rejecting its first extra column needs no storage
+        // proportional to the number of extra fields.
+        using var input = new StringReader(prefix + string.Concat(Enumerable.Repeat(" x", 100_000)));
+        long before = GC.GetAllocatedBytesForCurrentThread();
+        var error = Assert.Throws<FormatException>(() => judgments
+            ? (object)TrecReader.ReadQrels(input) : TrecReader.ReadRun(input));
+        long bytes = GC.GetAllocatedBytesForCurrentThread() - before;
+        Assert.Contains("line 1", error.Message, StringComparison.Ordinal);
+        Assert.InRange(bytes, 0, 256 * 1024);
     }
 }

@@ -13,6 +13,8 @@ Every splitter returns ordered source slices with inclusive UTF-16 `Start` and e
 
 The constructor accepts separators in decreasing priority. Each separator stays on the left when a cut is made. The default order is blank lines (CRLF, LF, CR), individual line breaks (CRLF, LF, CR), spaces, and tabs. The splitter falls back to extended graphemes whenever the separators offer no fitting cut.
 
+All splitters share the Unicode 17.0 extended grapheme boundaries, including Indic conjuncts. Tests use all 766 published conformance cases and check randomized slices against the boundary rules. [Unicode text segmentation](https://www.unicode.org/reports/tr29/tr29-47.html), [Unicode conformance tests](https://www.unicode.org/Public/17.0.0/ucd/auxiliary/GraphemeBreakTest.txt)
+
 ## Sentence boundaries
 
 The sentence splitter groups whole sentences when they fit and falls back to the recursive splitter for longer ones. `GetSentenceEndOffsets` exposes the same boundary detector. It attaches inter-sentence whitespace to the preceding sentence and includes the final source offset.
@@ -56,7 +58,7 @@ Setup / Next
 
 ## Source code
 
-C#, TypeScript, Java, and Go use closing braces and top-level statement endings as preferred boundaries. The scanner recognizes ordinary strings, comments, C# verbatim strings, TypeScript template delimiters, and Go raw strings. Python favors top-level indentation changes and keeps decorators with their declaration. It tracks bracket continuations, explicit line continuations, comments, and triple-quoted strings.
+C#, TypeScript, Java, and Go use closing braces and top-level statement endings as preferred boundaries. The scanner recognizes ordinary strings, comments, C# verbatim strings, TypeScript template delimiters, and Go raw strings. Go also uses implicit semicolons at line ends, including the end of a parenthesized declaration group. Python favors top-level indentation changes and keeps decorators with their declaration. It tracks bracket continuations, explicit line continuations, comments, and triple-quoted strings. [Go semicolon insertion](https://go.dev/ref/spec#Semicolons)
 
 Each C# declaration below is 11 UTF-16 code units with its line break, so each fits in a chunk on its own.
 

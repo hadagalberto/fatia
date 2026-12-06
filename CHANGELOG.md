@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Fixed Unicode 17.0 grapheme boundaries, Go declaration chunking, and semantic cuts caused by floating-point rounding.
+- Reduced allocation when rejecting truncated snapshots or malformed TREC rows, rejected NUL in TREC files, and made contiguous phrase matching linear in the candidate text.
+- Fixed cancellation during VectorData filtering and added manual dispatch and NuGet caching to CI.
+
 - Added UTF-16 and optional UTF-8 source offsets, grapheme-safe overlap, and chunk metadata.
 - Added recursive, Portuguese and English sentence, CommonMark with GFM tables, and source-code splitters.
 - Added character, word, custom, cl100k_base, and o200k_base length budgets.

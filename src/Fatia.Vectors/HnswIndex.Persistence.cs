@@ -57,8 +57,7 @@ public sealed partial class HnswIndex
                 throw new InvalidDataException("The HNSW snapshot payload length is invalid.");
             }
 
-            byte[] payload = GC.AllocateUninitializedArray<byte>(size);
-            source.ReadExactly(payload);
+            var payload = SnapshotPayload.Read(source, size);
             Span<byte> expected = stackalloc byte[SHA256.HashSizeInBytes];
             source.ReadExactly(expected);
             Span<byte> actual = stackalloc byte[SHA256.HashSizeInBytes];
