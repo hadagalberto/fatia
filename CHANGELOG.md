@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Identify invalid evaluation options, input files, dataset rows, and judgment IDs in CLI errors. Reserve standard output for valid evaluations, including runs that miss a baseline floor.
+- Added a contributor guide, corrected the chunking and packaging docs, and verified evaluation help and executable exit statuses in tests.
+- Added regression coverage for dotted sentence initialisms, lexical snapshot payload validation, overflowing boosted scores, and invalid metadata updates.
 - Fixed evaluation input validation for duplicate dataset properties, duplicate baseline floors, and malformed Unicode in TREC rows. Escape control characters and bound evaluation error output.
 - Reduced gapped phrase lookup work when a rare term constrains the match. Recovered dot-product scores lost to cancellation between large products.
 - Observe cancellation during final semantic chunking and VectorData record projection before returning results.

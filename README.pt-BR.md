@@ -29,6 +29,8 @@ Tudo certo?
 | `Fatia.Extensions.AI` | [Segmentação semântica](docs/semantic.md), [cache de embeddings e VectorData](docs/extensions-ai.md) |
 | `fatia` | [Avaliação do corpus sintético incluído](docs/evaluation.md#cli-and-ci-baseline) |
 
-Compile o código do repositório com `dotnet build -warnaserror -c Release`. Os pacotes ficam disponíveis como artefatos locais. Consulte o [guia de validação e empacotamento](docs/validation.md), os [benchmarks](docs/benchmarks.md), as [limitações conhecidas](docs/limitations.md) e o [histórico de mudanças](CHANGELOG.md).
+Compile o código do repositório com `dotnet build -warnaserror -c Release`. O guia de validação explica como gerar os pacotes NuGet localmente. [Validação e empacotamento](docs/validation.md)
+
+Consulte o [guia de contribuição](CONTRIBUTING.md) para configurar o ambiente e rodar as verificações, os [benchmarks](docs/benchmarks.md), as [limitações conhecidas](docs/limitations.md) e o [histórico de mudanças](CHANGELOG.md).
 
 [Read in English](README.md).

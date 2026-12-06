@@ -67,6 +67,8 @@ Milestone 4 uses all judged queries in the macro average, including queries abse
 
 TREC rows require well-formed Unicode so replacement characters cannot change identifier identity during evaluation. The CLI decodes judgments strictly and rejects duplicate recognized JSON properties and metric keys so a later value cannot silently change the input or lower a baseline floor. CLI diagnostics escape control and formatting characters and limit each input-derived error to one short line.
 
+The CLI reports invalid options, files, and dataset items on standard error and exits with status 2 before printing a metrics table. This keeps invalid input from being interpreted as a complete report by callers that consume standard output. A valid evaluation whose metrics fall below the baseline still prints its metrics and exits with status 1.
+
 ## Microsoft.Extensions.AI / VectorData
 
 - Embedding through `IEmbeddingGenerator<string, Embedding<float>>`, batched, with a cache keyed by content hash.
@@ -82,7 +84,7 @@ VectorData retrieval checks cancellation after copying and projecting a result s
 - Tests: xunit v3, FsCheck property tests (offset invariants, any input never throws unexpected exception types, index serialise/deserialise round-trip), differential vs Lucene.Net, reference vocabularies for stemmers, coverage ≥ 90 % lines enforced in CI.
 - Benchmarks (BenchmarkDotNet, opt-in): chunking MB/s, indexing docs/s, query latency, HNSW build and QPS vs recall; results in docs.
 - CI (GitHub Actions) runs on pushes, pull requests, and manual dispatch. Linux, Windows, and macOS run the build, format check, tests, coverage and evaluation gates, and pack to artifacts. Linux also runs the AOT smoke test. Jobs cache NuGet dependencies by platform and project inputs.
-- Docs: README (en) + README.pt-BR.md; docs per area (chunkers with examples of output, analyzers/stemmers, BM25 math, HNSW parameters and recall curves, fusion, evaluation), limitations, CHANGELOG. Every README code sample compiled and run by a test.
+- Docs: README (en) + README.pt-BR.md; docs per area (chunkers with examples of output, analyzers/stemmers, BM25 math, HNSW parameters and recall curves, fusion, evaluation), limitations, CONTRIBUTING, CHANGELOG. Tests compile and run every C# example and exercise the documented evaluation CLI examples against the built executable.
 - Only synthetic or permissively licensed data (cite licence) in the repo. Nothing published to NuGet; release workflow only via `workflow_dispatch`, dry run by default.
 
 Milestone 5 applies the 90% line coverage floor to each library and the CLI so a combined total cannot hide a weakly tested assembly. PublicApiAnalyzers treats the initial library signatures as the compatibility reference. The Linux x64 smoke job builds and executes a Native AOT application to exercise the tokenizer's data lookup, embedded resources, retrieval, and interpreted VectorData filters. The benchmark project uses an opt-in in-process BenchmarkDotNet job to measure the workloads without benchmark child processes. The manual pack workflow retains Actions artifacts only when explicitly requested. The [validation guide](docs/validation.md) and [benchmark report](docs/benchmarks.md) define the checks and workloads.

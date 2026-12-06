@@ -5,6 +5,38 @@ namespace Fatia.Tests;
 public sealed class LexicalIndexTests
 {
     [Fact]
+    public void RejectsOverflowWhenAddingBoostedFieldScores()
+    {
+        // Lucene BM25 at b=0, k1=1, tf=1 gives ln(2) in each field (N=2, df=1).
+        // https://lucenenet.apache.org/docs/4.8.0-beta00018/api/core/Lucene.Net.Search.Similarities.BM25Similarity.html
+        // A single boosted contribution remains finite, but adding both exceeds double.MaxValue.
+        var index = new LexicalIndex(fieldBoosts: new Dictionary<string, double>
+        {
+            ["title"] = double.MaxValue,
+            ["body"] = double.MaxValue,
+        });
+        index.Add("a", new Dictionary<string, string> { ["title"] = "quartz", ["body"] = "quartz" });
+        index.Add("b", new Dictionary<string, string> { ["title"] = "slate", ["body"] = "slate" });
+        var scoring = new Bm25Options(k1: 1, b: 0);
+        Assert.Equal(double.MaxValue * Math.Log(2), Assert.Single(index.Search("quartz", field: "body", scoring: scoring)).Score);
+        Assert.Throws<OverflowException>(() => index.Search("quartz", scoring: scoring));
+    }
+
+    [Fact]
+    public void RejectsNullMetadataWithoutReplacingExistingDocument()
+    {
+        // Null metadata values violate the index contract. A rejected update
+        // leaves the old document searchable, while a rejected filter cannot match it.
+        var index = new LexicalIndex();
+        index.Add("a", Text("quartz"), new Dictionary<string, string> { ["tag"] = "stone" });
+        var invalid = new Dictionary<string, string> { ["tag"] = null! };
+        Assert.Throws<ArgumentException>(() => index.Update("a", Text("slate"), invalid));
+        Assert.Throws<ArgumentException>(() => index.Search("quartz", filter: invalid));
+        Assert.Empty(index.Search("slate"));
+        Assert.Equal("a", Assert.Single(index.Search("quartz", filter: new Dictionary<string, string> { ["tag"] = "stone" })).Id);
+    }
+
+    [Fact]
     public void LongPhraseDoesNotAllocateAQuerySizedArrayForEachCandidate()
     {
         // Only the complete ordered sequence can match. The decoys contain

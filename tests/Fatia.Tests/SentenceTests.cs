@@ -240,6 +240,18 @@ public sealed class SentenceTests(ITestOutputHelper output)
     }
 
     [Fact]
+    public void DottedInitialismContinuesBeforeACapitalizedWord()
+    {
+        // U.S.A. abbreviates a single name within the sentence. The next
+        // boundary is after "office.", with its separating space attached.
+        const string first = "We visited the U.S.A. Office's branch office. ";
+        const string second = "It was open.";
+        var splitter = new SentenceChunker(SentenceLanguage.English);
+        Assert.Equal([first.Length, first.Length + second.Length], splitter.GetSentenceEndOffsets(first + second));
+        Assert.Equal([first, second], splitter.Split(first + second, new ChunkOptions(first.Length)).Select(chunk => chunk.Text));
+    }
+
+    [Fact]
     public void FitsSentencesAndFallsBackForAnOversizedOne()
     {
         var splitter = new SentenceChunker(SentenceLanguage.English);
