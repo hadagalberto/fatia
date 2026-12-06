@@ -3,6 +3,36 @@ namespace Fatia.Tests;
 public sealed class CodeTests
 {
     [Theory]
+    [InlineData("var (\n a = 1\n b = 2\n) // end\n")]
+    [InlineData("const poem = `line\nnext\n`\n")]
+    [InlineData("var title = \"synthetic\"\n")]
+    [InlineData("const code = 42\n")]
+    [InlineData("const code = 42.\n")]
+    [InlineData("var title = \U00010400\n")]
+    public void GoImplicitSemicolonEndsAFittingTopLevelDeclaration(string first)
+    {
+        // https://go.dev/ref/spec#Semicolons
+        // A newline after a closing parenthesis, identifier or literal inserts a semicolon.
+        // Give the chunker enough space to reach the next 'var (' line but not
+        // enough space for both declarations.
+        const string second = "var (\n extra = 3\n)\n";
+        var chunks = new CodeChunker(CodeLanguage.Go).Split(first + second, new(first.Length + "var (\n".Length));
+        Assert.Equal([first, second], chunks.Select(chunk => chunk.Text));
+    }
+
+    [Fact]
+    public void GoKeywordWithoutAnImplicitSemicolonStaysWithItsDeclaration()
+    {
+        // https://go.dev/ref/spec#Semicolons
+        // The package name ends the package clause, but the keyword "var"
+        // permits the rest of its declaration on the following line.
+        const string prefix = "package sample\n";
+        const string declaration = "var\n title = \"synthetic\"\n";
+        var chunks = new CodeChunker(CodeLanguage.Go).Split(prefix + declaration, new(declaration.Length));
+        Assert.Equal([prefix, declaration], chunks.Select(chunk => chunk.Text));
+    }
+
+    [Theory]
     [InlineData("$@")]
     [InlineData("@$")]
     public void CSharpVerbatimInterpolationKeepsItsMultilineStatement(string prefix)

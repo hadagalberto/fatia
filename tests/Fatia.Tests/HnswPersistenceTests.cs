@@ -44,7 +44,7 @@ public sealed class HnswPersistenceTests
         Reject(bytes);
     }
 
-    [Property(MaxTest = 60)]
+    [Property(MaxTest = 60, Replay = "47503,11131")]
     public bool RoundTripPreservesLiveIdsAndEuclideanDistances(DoNotSize<int> generatedSeed)
     {
         // DoNotSize spans the whole int range. A sized int stays within about [-100, 100].

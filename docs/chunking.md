@@ -2,7 +2,7 @@
 
 Every splitter returns ordered source slices with inclusive UTF-16 `Start` and exclusive `End`. Request UTF-8 offsets with `IncludeUtf8Offsets`. All offsets are zero-based. `Ordinal` is zero-based, and the optional `Page` is one-based. `SourceId` and `Page` come from the caller. `Hash` is the uppercase SHA-256 digest of the chunk's UTF-8 bytes, for content identification. For isolated surrogate code units, UTF-16 slicing preserves the original value and UTF-8 byte offsets and hashes use .NET's replacement encoding. Different malformed strings can encode to the same bytes.
 
-`MaxLength` and `Overlap` use the same length function. `Overlap` is an upper bound, and the splitter can shorten it to preserve a fitting block or to make progress. Every chunk advances the end offset. An extended grapheme that exceeds the entire budget is emitted on its own. Empty input returns an empty list, and whitespace is preserved in all slices. Grapheme segmentation follows the Unicode data used by the .NET runtime. [Unicode Standard Annex #29 §3.1](https://www.unicode.org/reports/tr29/#Grapheme_Cluster_Boundaries)
+`MaxLength` must be positive. `Overlap` defaults to zero and must be smaller than `MaxLength`. Both use the same length function, which defaults to `LengthFunctions.Characters`. The splitter can shorten overlap to preserve a fitting block or to make progress. Every chunk advances the end offset. An extended grapheme that exceeds the entire budget is emitted on its own. Empty input returns an empty list, and whitespace is preserved in all slices.
 
 - `LengthFunctions.Characters` counts UTF-16 code units.
 - `LengthFunctions.Words` counts runs of non-whitespace characters. Punctuation does not divide a run.
@@ -13,11 +13,13 @@ Every splitter returns ordered source slices with inclusive UTF-16 `Start` and e
 
 The constructor accepts separators in decreasing priority. Each separator stays on the left when a cut is made. The default order is blank lines (CRLF, LF, CR), individual line breaks (CRLF, LF, CR), spaces, and tabs. The splitter falls back to extended graphemes whenever the separators offer no fitting cut.
 
+All splitters use Unicode 17.0 extended grapheme boundaries, including Indic conjuncts. The grapheme implementation uses .NET `StringInfo` for ASCII and Fatia's embedded Unicode property data for other text. Tests use all 766 published conformance cases and check randomized slices against the boundary rules. [Unicode text segmentation](https://www.unicode.org/reports/tr29/tr29-47.html), [Unicode conformance tests](https://www.unicode.org/Public/17.0.0/ucd/auxiliary/GraphemeBreakTest.txt)
+
 ## Sentence boundaries
 
 The sentence splitter groups whole sentences when they fit and falls back to the recursive splitter for longer ones. `GetSentenceEndOffsets` exposes the same boundary detector. It attaches inter-sentence whitespace to the preceding sentence and includes the final source offset.
 
-A period ends a sentence unless the next word starts in lowercase, an alphabetic word is followed by a number (`Fig. 3`, `vol. 2`, `No. 7`), the word is a listed title or abbreviation (`Dr.`, `St.`, `Sra.`, `Av.`, `e.g.`), the word is an uppercase dotted initialism (`U.S.A.`), or the number starts a numbered list item. Question and exclamation marks end a sentence unless a closing quote or parenthesis is followed by a lowercase word. Ellipses end a sentence before an uppercase word.
+A period ends a sentence unless the next word starts in lowercase, an alphabetic word is followed by a number (`Fig. 3`, `vol. 2`, `No. 7`), the word is a listed title or abbreviation (`Dr.`, `St.`, `Sra.`, `Av.`, `e.g.`), the word is an uppercase dotted initialism (`U.S.A.`), or the number starts a numbered list item. Question and exclamation marks end a sentence unless trailing closing punctuation is followed by a lowercase word. Ellipses end a sentence when the text after the separating whitespace begins with a non-lowercase character. These checks skip leading quotation marks and opening parentheses. A blank line or the start of a new list item after a line break can also mark a boundary.
 
 The CI gate compares internal source offsets with three hand-annotated synthetic corpora. Document ends are excluded from both precision (correct predictions divided by predicted boundaries) and recall (correct predictions divided by annotated boundaries). The development corpus was written alongside the splitter and must stay at 100%. The regression corpus was written during the December 2026 review. The original splitter was probed on part of it, and the current rules were developed against all of it, so its scores are not an unbiased estimate. The held-out corpus was written after those rules and committed before the splitter was run on it. Its numbers come from that single run. The regression and held-out counts are floors that may only improve, and neither corpus is edited to match the output.
 
@@ -56,7 +58,7 @@ Setup / Next
 
 ## Source code
 
-C#, TypeScript, Java, and Go use closing braces and top-level statement endings as preferred boundaries. The scanner recognizes ordinary strings, comments, C# verbatim strings, TypeScript template delimiters, and Go raw strings. Python favors top-level indentation changes and keeps decorators with their declaration. It tracks bracket continuations, explicit line continuations, comments, and triple-quoted strings.
+C#, TypeScript, Java, and Go use closing braces and top-level statement endings as preferred boundaries. The scanner recognizes ordinary strings, comments, C# verbatim strings, TypeScript template delimiters, and Go raw strings. Go also uses implicit semicolons at line ends, including the end of a parenthesized declaration group. Python favors top-level indentation changes and keeps decorators with their declaration. It tracks bracket continuations, explicit line continuations, comments, and triple-quoted strings. [Go semicolon insertion](https://go.dev/ref/spec#Semicolons)
 
 Each C# declaration below is 11 UTF-16 code units with its line break, so each fits in a chunk on its own.
 

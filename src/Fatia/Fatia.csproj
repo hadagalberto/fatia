@@ -13,7 +13,7 @@
     <PackageReference Include="Microsoft.ML.Tokenizers.Data.O200kBase" />
     <ProjectReference Include="../Fatia.Vectors/Fatia.Vectors.csproj" />
     <None Include="../../README.md" Pack="true" PackagePath="/" />
-    <EmbeddedResource Include="AnalysisData/CaseFolding.txt;AnalysisData/portuguese.rslp;AnalysisData/portuguese-stop.txt" />
+    <EmbeddedResource Include="AnalysisData/CaseFolding.txt;AnalysisData/GraphemeProperties.txt;AnalysisData/portuguese.rslp;AnalysisData/portuguese-stop.txt" />
     <InternalsVisibleTo Include="Fatia.Tests" />
     <InternalsVisibleTo Include="Fatia.Extensions.AI" />
     <None Update="AnalysisData/*-LICENSE.txt;AnalysisData/*-NOTICE.txt" Pack="true" PackagePath="licenses/" />

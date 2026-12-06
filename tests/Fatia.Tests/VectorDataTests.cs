@@ -194,6 +194,93 @@ public sealed class VectorDataTests
         await Assert.ThrowsAsync<ObjectDisposedException>(() => collection.CollectionExistsAsync(Token));
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task CancellingWhileTheLastRecordIsExcludedCancelsEnumeration(bool search)
+    {
+        // The VectorData GetAsync and SearchAsync contracts monitor the caller's
+        // token for cancellation. This filter cancels deterministically during
+        // the final evaluation, without producing any results to iterate over.
+        // https://learn.microsoft.com/dotnet/api/microsoft.extensions.vectordata.vectorstorecollection-2
+        using var collection = MakeCollection();
+        using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(Token);
+        await collection.EnsureCollectionExistsAsync(Token);
+        await collection.UpsertAsync(New(1, "excluded", [1, 0]), Token);
+        var error = await Assert.ThrowsAnyAsync<OperationCanceledException>(async () =>
+        {
+            if (search)
+            {
+                await using var results = collection.SearchAsync(new float[] { 1, 0 }, 1,
+                    new() { Filter = _ => CancelAndExclude(cancellation) }, cancellation.Token)
+                    .GetAsyncEnumerator(cancellation.Token);
+                Assert.False(await results.MoveNextAsync());
+            }
+            else
+            {
+                await using var results = collection.GetAsync(_ => CancelAndExclude(cancellation), 1,
+                    cancellationToken: cancellation.Token).GetAsyncEnumerator(cancellation.Token);
+                Assert.False(await results.MoveNextAsync());
+            }
+        });
+        Assert.Equal(cancellation.Token, error.CancellationToken);
+    }
+
+    private static bool CancelAndExclude(CancellationTokenSource cancellation)
+    {
+        cancellation.Cancel();
+        return false;
+    }
+
+    [Theory]
+    [InlineData("key")]
+    [InlineData("keys")]
+    [InlineData("filter")]
+    [InlineData("search")]
+    public async Task CancellationDuringProjectionDoesNotPublishARecord(string operation)
+    {
+        // The final vector projection invokes application code before publishing a result.
+        // A cancellation requested inside that callback must be observed before delivery.
+        using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(Token);
+        using var collection = new InMemoryVectorStoreCollection<int, Item>("items", r => r.Id, r => r with { },
+            [new(nameof(Item.Vector), 2, r => r.Vector, (r, vector) =>
+            {
+                r.Vector = vector;
+                if (!vector.IsEmpty)
+                {
+                    cancellation.Cancel();
+                }
+            }, VectorMetric.Dot)]);
+        await collection.EnsureCollectionExistsAsync(Token);
+        await collection.UpsertAsync(New(1, "match", [1, 0]), Token);
+        var error = await Assert.ThrowsAnyAsync<OperationCanceledException>(async () =>
+        {
+            switch (operation)
+            {
+                case "key":
+                    await collection.GetAsync(1, new() { IncludeVectors = true }, cancellation.Token);
+                    break;
+                case "keys":
+                    await AssertNoDelivery(collection.GetAsync([1], new() { IncludeVectors = true }, cancellation.Token));
+                    break;
+                case "filter":
+                    await AssertNoDelivery(collection.GetAsync(r => r.Id == 1, 1, new() { IncludeVectors = true }, cancellation.Token));
+                    break;
+                default:
+                    await AssertNoDelivery(collection.SearchAsync(new float[] { 1, 0 }, 1,
+                        new() { IncludeVectors = true }, cancellation.Token));
+                    break;
+            }
+        });
+        Assert.Equal(cancellation.Token, error.CancellationToken);
+
+        async Task AssertNoDelivery<T>(IAsyncEnumerable<T> sequence)
+        {
+            await using var results = sequence.GetAsyncEnumerator(cancellation.Token);
+            Assert.False(await results.MoveNextAsync());
+        }
+    }
+
     [Fact]
     public async Task ParallelBatchesAndEnumerationUseConsistentSnapshots()
     {

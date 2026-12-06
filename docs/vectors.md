@@ -4,7 +4,7 @@
 
 ## Exact search
 
-Cosine ranks by the cosine of the angle between vectors and requires nonzero norms. Dot ranks by inner product. L2 ranks by increasing Euclidean distance. Equal computed scores are ordered by ordinal ID. Scores are returned as doubles. The float32 paths use [TensorPrimitives](https://learn.microsoft.com/en-us/dotnet/api/system.numerics.tensors.tensorprimitives) for SIMD scoring, with double accumulation when the dot or distance hits the limits of single-precision arithmetic. Exact search visits every indexed vector and keeps at most `limit` candidates per worker. Pass `maxDegreeOfParallelism` greater than one to split the scan across workers.
+Cosine ranks by the cosine of the angle between vectors and requires nonzero norms. Dot ranks by inner product. L2 ranks by increasing Euclidean distance. Equal computed scores are ordered by ordinal ID. Scores are returned as doubles. The float32 paths use SIMD scoring with double accumulation at the limits of single-precision arithmetic. Dot scoring also uses compensated double accumulation when the SIMD result is small relative to the product of the vector norms. Float32 queries against int8 vectors use compensated accumulation for dot scores. Exact search visits every indexed vector and keeps at most `limit` candidates per worker. Pass `maxDegreeOfParallelism` greater than one to split the scan across workers. [TensorPrimitives](https://learn.microsoft.com/en-us/dotnet/api/system.numerics.tensors.tensorprimitives)
 
 Here both distances can be calculated by hand. The origin is 1 unit from the query and `ridge` is 2 units away.
 
@@ -99,7 +99,7 @@ The floors sit one percentage point below the Windows x64 measurements to absorb
 
 ## Snapshot format
 
-`Save` and `Load` operate from the stream's current position and leave it open. A v1 snapshot consists of the eight bytes `FATIAHNS`, a little-endian int32 version (1), a little-endian int32 payload length, the payload, and a 32-byte SHA-256 checksum over the header and payload. The payload is limited to 64 MiB. The reader rejects trailing bytes, invalid structure, and checksum mismatches.
+`Save` and `Load` operate from the stream's current position and leave it open. A v1 snapshot consists of the eight bytes `FATIAHNS`, a little-endian int32 version (1), a little-endian int32 payload length, the payload, and a 32-byte SHA-256 checksum over the header and payload. The payload is limited to 64 MiB. The reader checks for truncation before allocating the payload on seekable streams and buffers only bytes read on nonseekable streams. It rejects trailing bytes, invalid structure, and checksum mismatches.
 
 All multi-byte fields below are little-endian. Integers are int32 unless otherwise stated.
 

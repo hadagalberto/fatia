@@ -1,5 +1,9 @@
 # Fixture provenance
 
+## Unicode
+
+- `GraphemeBreakTest-17.0.0.txt` contains all cases from the Unicode 17.0.0 conformance fixture. The copy removes trailing whitespace from two comment lines and has SHA-256 `88ead7e1c192b5d9767eb4c54cb62e177ab82afd972efc247e04599fab66b719`. The fixture marks expected boundaries with ÷ and nonboundaries with ×. [Published fixture](https://www.unicode.org/Public/17.0.0/ucd/auxiliary/GraphemeBreakTest.txt), [Unicode Consortium mirror](https://github.com/unicode-org/unicodetools/blob/main/unicodetools/data/ucd/17.0.0/auxiliary/GraphemeBreakTest.txt), [Unicode License v3](../../../src/Fatia/AnalysisData/Unicode-LICENSE.txt)
+
 ## Markdown
 
 - `commonmark.json` is the complete, unmodified [CommonMark 0.31.2 specification example file](https://spec.commonmark.org/0.31.2/spec.json) with all 652 examples (SHA-256 `d431b29d97b6f73e69d547109cf5081578fac931e72afe95639ebe766c1b2a20`). Copyright John MacFarlane. The [specification](https://spec.commonmark.org/0.31.2/) uses [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/).
