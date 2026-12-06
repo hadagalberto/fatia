@@ -25,6 +25,8 @@ All chunk writers use Unicode 17.0 extended grapheme boundaries. The ASCII path 
 
 Milestone 3 places the async semantic splitter in `Fatia.Extensions.AI` to keep the embedding abstraction dependency out of the core package. It batches windows from consecutive sentences, compares cosine distances, and uses the existing chunk writer to preserve source slices, budgets, and metadata. Topic breaks reset overlap to keep each segment within its topic. The [semantic chunking guide](docs/semantic.md) defines the threshold rules.
 
+Semantic splitting observes cancellation before returning the final chunks because a custom length function can cancel during the last measurement.
+
 ## Lexical retrieval
 
 - Analyzer pipeline: Unicode normalisation (NFKC), case folding, accent folding (optional), tokenisation (UAX #29 word boundaries, via .NET or a documented approximation), stop words (pt, en), stemming: RSLP for Portuguese (Orengo & Huyck 2001, cite) and Porter2/Snowball English (cite snowballstem.org). Stemmer outputs tested against the published reference vocabularies (snowball's `voc.txt`/`output.txt` for English; RSLP rule examples from the paper / Lucene's implementation).
@@ -35,6 +37,8 @@ Milestone 2 uses a Unicode scalar tokenizer tailored to Portuguese and English a
 
 Field statistics count live documents with indexed tokens in the field, and scoring uses exact retained-token counts to avoid quantizing lengths. Query terms are distinct, field scores are added with their boosts, and filters use ordinal metadata equality without changing corpus statistics. A phrase stays within a single field and matches relative analyzed positions. A prefix uses the union of postings for its normalized surface forms so each indexed occurrence contributes once.
 
+Gapped phrase matching starts from the least frequent required term within each candidate document. This avoids checking every occurrence of a common first term when a rarer term constrains the possible alignments.
+
 Version 1 snapshots store analyzer settings, boosts, analyzed positions, terms, surfaces, and metadata. Persisting analyzed tokens avoids changing postings during load. SHA-256 covers the header and payload to detect damage, and the encoded payload has a 64 MiB limit. Both snapshot loaders verify the available length on seekable streams and buffer incrementally on nonseekable streams so a header alone cannot trigger a full-sized allocation. The [lexical retrieval guide](docs/lexical.md) specifies the binary layout, differential tolerances, and known limitations.
 
 ## Vector retrieval
@@ -44,6 +48,8 @@ Version 1 snapshots store analyzer settings, boosts, analyzed positions, terms, 
 - Optional scalar quantisation (int8) with measured recall impact.
 
 Milestone 3 uses ordinal string IDs to match lexical retrieval. Filtered graph search takes an allowlist and keeps tombstones and excluded nodes available for routing because removing them from traversal can hide eligible neighbors. Compaction rebuilds in live insertion order. Float32 exact search uses per-worker bounded heaps, and int8 HNSW retains float32 queries to preserve query precision. Graph snapshots preserve adjacency and the generator state so loading can resume insertion reproducibly. A versioned little-endian layout with a 64 MiB payload cap and SHA-256 checksum follows the lexical snapshot convention. The [vector guide](docs/vectors.md) documents the format, recall gates, and limitations.
+
+Float32 dot scoring rechecks near cancellation and single-precision range limits with compensated double accumulation so large opposite-sign products do not erase a smaller residual. Dot scoring against stored int8 coordinates uses the same compensated accumulation for float32 queries. The snapshot representation remains version 1.
 
 ## Hybrid fusion and reranking hooks
 
@@ -59,12 +65,16 @@ Milestone 4 lets `HybridRetriever` accept exact and HNSW indexes directly. `Fati
 
 Milestone 4 uses all judged queries in the macro average, including queries absent from the run. This makes missing retrieval results visible in the CI gate. The [evaluation guide](docs/evaluation.md) defines the metric and TREC format conventions, the seeded corpus, and the baseline.
 
+TREC rows require well-formed Unicode so replacement characters cannot change identifier identity during evaluation. The CLI decodes judgments strictly and rejects duplicate recognized JSON properties and metric keys so a later value cannot silently change the input or lower a baseline floor. CLI diagnostics escape control and formatting characters and limit each input-derived error to one short line.
+
 ## Microsoft.Extensions.AI / VectorData
 
 - Embedding through `IEmbeddingGenerator<string, Embedding<float>>`, batched, with a cache keyed by content hash.
 - An in-memory `VectorStoreCollection` implementation over Fatia.Vectors that passes the conformance behaviours documented for `Microsoft.Extensions.VectorData` (write the tests from the abstraction's documented contract).
 
 Milestone 4 uses explicit typed field mapping and a caller-provided record copier for the collection. This supports multiple vector properties, detached projections, and interpreted filters without runtime schema discovery. The [Microsoft.Extensions.AI and VectorData guide](docs/extensions-ai.md) records the supported operations, dependency versions, and limitations.
+
+VectorData retrieval checks cancellation after copying and projecting a result so a cancellation requested by a record callback prevents delivery.
 
 ## Quality bar
 

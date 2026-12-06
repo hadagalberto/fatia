@@ -257,7 +257,7 @@ public sealed partial class HnswIndex
                 throw new InvalidDataException("The HNSW snapshot contains invalid float coordinates.");
             }
 
-            return new VectorData(coordinates);
+            return new VectorData(coordinates, squares);
         }
 
         double scale = BinaryPrimitives.ReadDoubleLittleEndian(reader.Take(sizeof(double)));

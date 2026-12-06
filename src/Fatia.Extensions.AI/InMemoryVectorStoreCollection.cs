@@ -93,7 +93,7 @@ public sealed class InMemoryVectorStoreCollection<TKey, TRecord> : VectorStoreCo
             entries.TryGetValue(key, out entry);
         }
 
-        return Task.FromResult(entry is null ? null : Copy(entry, options?.IncludeVectors == true));
+        return Task.FromResult(entry is null ? null : Copy(entry, options?.IncludeVectors == true, cancellationToken));
     }
 
     public override async IAsyncEnumerable<TRecord> GetAsync(IEnumerable<TKey> keys, RecordRetrievalOptions? options = null,
@@ -127,9 +127,10 @@ public sealed class InMemoryVectorStoreCollection<TKey, TRecord> : VectorStoreCo
         await Task.CompletedTask.ConfigureAwait(false);
         foreach (var entry in snapshot)
         {
-            cancellationToken.ThrowIfCancellationRequested();
-            yield return Copy(entry, includeVectors);
+            yield return Copy(entry, includeVectors, cancellationToken);
         }
+
+        cancellationToken.ThrowIfCancellationRequested();
     }
 
     public override async IAsyncEnumerable<TRecord> GetAsync(Expression<Func<TRecord, bool>> filter, int top,
@@ -141,18 +142,14 @@ public sealed class InMemoryVectorStoreCollection<TKey, TRecord> : VectorStoreCo
         var predicate = filter.Compile(preferInterpretation: true);
         int skip = options?.Skip ?? 0;
         bool includeVectors = options?.IncludeVectors == true;
-        IEnumerable<Entry> matching = snapshot.Where(entry =>
-        {
-            cancellationToken.ThrowIfCancellationRequested();
-            return predicate(Copy(entry, includeVectors: false));
-        });
+        IEnumerable<Entry> matching = snapshot.Where(entry => predicate(Copy(entry, includeVectors: false, cancellationToken)));
 
         var sort = options?.OrderBy?.Invoke(new());
         IOrderedEnumerable<Entry>? ordered = null;
         foreach (var rule in sort?.Values ?? [])
         {
             var select = rule.PropertySelector.Compile(preferInterpretation: true);
-            Func<Entry, object?> key = entry => select(Copy(entry, includeVectors: false));
+            Func<Entry, object?> key = entry => select(Copy(entry, includeVectors: false, cancellationToken));
             ordered = ordered is null
                 ? (rule.Ascending ? matching.OrderBy(key) : matching.OrderByDescending(key))
                 : (rule.Ascending ? ordered.ThenBy(key) : ordered.ThenByDescending(key));
@@ -161,8 +158,7 @@ public sealed class InMemoryVectorStoreCollection<TKey, TRecord> : VectorStoreCo
         await Task.CompletedTask.ConfigureAwait(false);
         foreach (var entry in (ordered ?? matching).Skip(skip).Take(top))
         {
-            cancellationToken.ThrowIfCancellationRequested();
-            yield return Copy(entry, includeVectors);
+            yield return Copy(entry, includeVectors, cancellationToken);
         }
 
         cancellationToken.ThrowIfCancellationRequested();
@@ -277,7 +273,7 @@ public sealed class InMemoryVectorStoreCollection<TKey, TRecord> : VectorStoreCo
         {
             cancellationToken.ThrowIfCancellationRequested();
             var entry = snapshot[i];
-            if (predicate is not null && !predicate(Copy(entry, includeVectors: false)))
+            if (predicate is not null && !predicate(Copy(entry, includeVectors: false, cancellationToken)))
             {
                 continue;
             }
@@ -292,10 +288,11 @@ public sealed class InMemoryVectorStoreCollection<TKey, TRecord> : VectorStoreCo
         cancellationToken.ThrowIfCancellationRequested();
         foreach (var match in best.DrainBestFirst().Skip(skip))
         {
-            cancellationToken.ThrowIfCancellationRequested();
-            yield return new VectorSearchResult<TRecord>(Copy(snapshot[match.Ordinal], includeVectors),
+            yield return new VectorSearchResult<TRecord>(Copy(snapshot[match.Ordinal], includeVectors, cancellationToken),
                 ToCost(match.Cost, field.Metric));
         }
+
+        cancellationToken.ThrowIfCancellationRequested();
     }
 
     public override object? GetService(Type serviceType, object? serviceKey = null)
@@ -373,8 +370,9 @@ public sealed class InMemoryVectorStoreCollection<TKey, TRecord> : VectorStoreCo
             : throw new InvalidOperationException("The clone delegate must return a fresh record.");
     }
 
-    private TRecord Copy(Entry source, bool includeVectors)
+    private TRecord Copy(Entry source, bool includeVectors, CancellationToken cancellationToken)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         var copy = Clone(source.Data);
         if (includeVectors)
         {
@@ -384,6 +382,7 @@ public sealed class InMemoryVectorStoreCollection<TKey, TRecord> : VectorStoreCo
             }
         }
 
+        cancellationToken.ThrowIfCancellationRequested();
         return copy;
     }
 

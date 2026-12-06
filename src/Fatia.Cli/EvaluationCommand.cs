@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using Fatia.Evaluation;
@@ -10,6 +11,7 @@ namespace Fatia.Cli;
 
 internal static class EvaluationCommand
 {
+    private const int DiagnosticLimit = 1_024;
     private static readonly string DataDirectory = Path.Combine(AppContext.BaseDirectory, "evaluation");
 
     internal static async Task<int> RunAsync(string[] args, TextWriter output, TextWriter error, CancellationToken cancellationToken)
@@ -27,7 +29,8 @@ internal static class EvaluationCommand
             using var datasetStream = File.OpenRead(datasetPath);
             var dataset = JsonSerializer.Deserialize(datasetStream, EvaluationJsonContext.Default.EvalDataset)
                 ?? throw new FormatException("The evaluation dataset is empty.");
-            using var qrelsReader = File.OpenText(qrelsPath);
+            using var qrelsStream = File.OpenRead(qrelsPath);
+            using var qrelsReader = OpenJudgments(qrelsStream);
             var qrels = TrecReader.ReadQrels(qrelsReader);
             var results = await EvaluateAsync(dataset, qrels, options, cutoff, cancellationToken).ConfigureAwait(false);
             var scores = MetricTable(results);
@@ -41,12 +44,99 @@ internal static class EvaluationCommand
 
             return baselinePath is null ? 0 : CheckBaseline(baselinePath, cutoff, scores, output, error);
         }
+        catch (DecoderFallbackException)
+        {
+            error.WriteLine("Evaluation failed. Qrels contain invalid Unicode.");
+            return 2;
+        }
         catch (Exception exception) when (exception is ArgumentException or FormatException or JsonException
             or IOException or UnauthorizedAccessException)
         {
-            error.WriteLine($"Evaluation failed. {exception.Message}");
+            WriteDiagnostic(error, exception.Message);
             return 2;
         }
+    }
+
+    internal static StreamReader OpenJudgments(Stream stream)
+    {
+        byte[] prefix = new byte[4];
+        int read = stream.ReadAtLeast(prefix, prefix.Length, false);
+        Encoding encoding = prefix.AsSpan(0, read) switch
+        {
+            [0xff, 0xfe, 0, 0] => new UTF32Encoding(false, true, true),
+            [0, 0, 0xfe, 0xff] => new UTF32Encoding(true, true, true),
+            [0xff, 0xfe, ..] => new UnicodeEncoding(false, true, true),
+            [0xfe, 0xff, ..] => new UnicodeEncoding(true, true, true),
+            _ => new UTF8Encoding(true, true),
+        };
+        // StreamReader still consumes the selected encoding's preamble. Automatic BOM
+        // detection would substitute encodings that silently replace invalid characters.
+        return new StreamReader(new PrefixedStream(stream, prefix.AsMemory(0, read)), encoding,
+            detectEncodingFromByteOrderMarks: false);
+    }
+
+    private sealed class PrefixedStream(Stream source, ReadOnlyMemory<byte> prefix) : Stream
+    {
+        private ReadOnlyMemory<byte> remaining = prefix;
+
+        public override bool CanRead => true;
+        public override bool CanSeek => false;
+        public override bool CanWrite => false;
+        public override long Length => throw new NotSupportedException();
+        public override long Position
+        {
+            get => throw new NotSupportedException();
+            set => throw new NotSupportedException();
+        }
+
+        public override int Read(byte[] buffer, int offset, int count) => Read(buffer.AsSpan(offset, count));
+
+        public override int Read(Span<byte> buffer)
+        {
+            if (remaining.IsEmpty)
+            {
+                return source.Read(buffer);
+            }
+
+            int count = Math.Min(remaining.Length, buffer.Length);
+            remaining.Span[..count].CopyTo(buffer);
+            remaining = remaining[count..];
+            return count;
+        }
+
+        public override void Flush() => throw new NotSupportedException();
+        public override long Seek(long offset, SeekOrigin origin) => throw new NotSupportedException();
+        public override void SetLength(long value) => throw new NotSupportedException();
+        public override void Write(byte[] buffer, int offset, int count) => throw new NotSupportedException();
+    }
+
+    private static void WriteDiagnostic(TextWriter error, string message)
+    {
+        var line = new StringBuilder("Evaluation failed. ");
+        Span<char> buffer = stackalloc char[2];
+        foreach (Rune rune in message.EnumerateRunes())
+        {
+            bool escape = Rune.GetUnicodeCategory(rune) is UnicodeCategory.Control or UnicodeCategory.Format
+                or UnicodeCategory.LineSeparator or UnicodeCategory.ParagraphSeparator;
+            int size = escape ? (rune.IsBmp ? 6 : 10) : rune.Utf16SequenceLength;
+            if (line.Length + size >= DiagnosticLimit)
+            {
+                line.Append('…');
+                break;
+            }
+
+            if (escape)
+            {
+                line.Append(rune.IsBmp ? "\\u" : "\\U")
+                    .Append(rune.Value.ToString(rune.IsBmp ? "X4" : "X8", CultureInfo.InvariantCulture));
+            }
+            else
+            {
+                line.Append(buffer[..rune.EncodeToUtf16(buffer)]);
+            }
+        }
+
+        error.WriteLine(line.ToString());
     }
 
     private static (string Dataset, string Qrels, string? Baseline, HybridOptions Options, int Cutoff) ParseOptions(string[] args)
@@ -214,7 +304,7 @@ internal sealed record EvalItem(string Id, string Text, float[] Vector);
 internal sealed record EvalDataset(int Dimensions, EvalItem[] Documents, EvalItem[] Queries);
 internal sealed record EvalBaseline(int Cutoff, Dictionary<string, double> Floors);
 
-[JsonSourceGenerationOptions(PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase)]
+[JsonSourceGenerationOptions(PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase, AllowDuplicateProperties = false)]
 [JsonSerializable(typeof(EvalDataset))]
 [JsonSerializable(typeof(EvalBaseline))]
 internal sealed partial class EvaluationJsonContext : JsonSerializerContext;

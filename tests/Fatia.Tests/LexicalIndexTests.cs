@@ -45,6 +45,58 @@ public sealed class LexicalIndexTests
         }
     }
 
+    [Fact]
+    public void RareGappedPhraseTermDoesNotRequireTestingEveryCommonTermPosition()
+    {
+        // The stop word creates a gap of one token, which can be occupied by
+        // an indexed word. The only possible offset aligns the two slate tokens.
+        bool timePerformance = Environment.GetEnvironmentVariable("FATIA_ASSERT_PERFORMANCE") == "1";
+        int count = timePerformance ? 12_000 : 96;
+        string query = string.Concat(Enumerable.Repeat("quartz the ", count)) + "slate";
+        string repeated = string.Concat(Enumerable.Repeat("quartz feldspar ", count));
+        var index = new LexicalIndex(new TextAnalyzer(AnalysisLanguage.English, stem: false));
+        index.Add("decoy", Text("slate " + repeated + repeated));
+        index.Add("match", Text("granite " + repeated + "slate"));
+        var started = System.Diagnostics.Stopwatch.StartNew();
+        Assert.Equal("match", Assert.Single(index.Search(query, match: LexicalMatch.Phrase)).Id);
+        if (timePerformance)
+        {
+            Assert.True(started.Elapsed < TimeSpan.FromSeconds(2), $"Gapped phrase lookup took {started.Elapsed}.");
+        }
+    }
+
+    [Fact]
+    public void PhraseMatchesASeededDirectPositionOracle()
+    {
+        string[] vocabulary = ["slate", "quartz", "granite", "the"];
+        var random = new Random(53781);
+        string[][] documents = Enumerable.Range(0, 20).Select(_ => Draw(18)).ToArray();
+        var index = new LexicalIndex(new TextAnalyzer(AnalysisLanguage.English, stem: false));
+        for (int id = 0; id < documents.Length; id++)
+        {
+            index.Add(Id(id), Text(string.Join(' ', documents[id])));
+        }
+
+        for (int trial = 0; trial < 80; trial++)
+        {
+            string[] query = trial % 2 == 0 ? Draw(random.Next(1, 8)) : documents[trial % documents.Length][3..8];
+            // "the" imposes no lexical constraint. For every possible alignment, compare each
+            // other word at its original relative position, ignoring leading and trailing gaps.
+            var constraints = query.Select((word, offset) => (word, offset)).Where(item => item.word != "the").ToArray();
+            var expected = documents.Select((words, id) => (words, id)).Where(document => constraints.Length > 0 &&
+                Enumerable.Range(0, document.words.Length).Any(start => constraints.All(item =>
+                {
+                    int position = start + item.offset - constraints[0].offset;
+                    return position < document.words.Length && item.word == document.words[position];
+                }))).Select(document => Id(document.id));
+            var actual = index.Search(string.Join(' ', query), documents.Length, LexicalMatch.Phrase);
+            Assert.Equal(expected, Ids(actual).Order(StringComparer.Ordinal));
+        }
+
+        string[] Draw(int count) => Enumerable.Range(0, count).Select(_ => vocabulary[random.Next(vocabulary.Length)]).ToArray();
+        static string Id(int id) => FormattableString.Invariant($"d-{id:D2}");
+    }
+
     [Theory]
     [InlineData(Bm25Variant.Bm25)]
     [InlineData(Bm25Variant.Bm25Plus)]

@@ -118,6 +118,20 @@ public sealed class EvaluationTests
     }
 
     [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void UnpairedSurrogatesCannotRepresentUtf8Identifiers(bool judgments)
+    {
+        // RFC 3629 §3 excludes lone surrogates. Treating them as replacement characters
+        // for sorting while retaining the original keys gives inconsistent document IDs.
+        string id = "d" + (char)0xd800;
+        using var input = new StringReader(judgments ? $"q 0 {id} 1" : $"q Q0 {id} 1 1 run");
+        var error = Assert.Throws<FormatException>(() => judgments
+            ? (object)TrecReader.ReadQrels(input) : TrecReader.ReadRun(input));
+        Assert.Contains("line 1", error.Message, StringComparison.Ordinal);
+    }
+
+    [Theory]
     [InlineData(true, "q 0 doc 1")]
     [InlineData(false, "q Q0 doc 1 1 run")]
     public void ExtraColumnsDoNotAllocatePerField(bool judgments, string prefix)

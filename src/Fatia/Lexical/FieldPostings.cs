@@ -98,7 +98,7 @@ internal sealed class FieldPostings
                 var tokens = documents[id];
                 if (tokens.Count < query.Count || (contiguous
                     ? !HasContiguousPhrase(tokens, query, prefix)
-                    : !HasGappedPhrase(id, query, occurrences)))
+                    : !HasGappedPhrase(id, query, occurrences, tokens[^1].Position)))
                 {
                     scores.Remove(id);
                 }
@@ -170,8 +170,9 @@ internal sealed class FieldPostings
         return string.Equals(term, query[matched].Term, StringComparison.Ordinal) ? matched + 1 : matched;
     }
 
-    private bool HasGappedPhrase(string id, IReadOnlyList<AnalyzedToken> query, int[][] positions)
+    private bool HasGappedPhrase(string id, IReadOnlyList<AnalyzedToken> query, int[][] positions, int lastPosition)
     {
+        int anchor = 0;
         for (int i = 0; i < query.Count; i++)
         {
             if (!terms[query[i].Term].TryGetValue(id, out var occurrences))
@@ -180,15 +181,29 @@ internal sealed class FieldPostings
             }
 
             positions[i] = occurrences;
+            if (occurrences.Length < positions[anchor].Length)
+            {
+                anchor = i;
+            }
         }
 
-        foreach (int first in positions[0])
+        // A match must align with an occurrence of every term. Start from the
+        // shortest list so a common first term cannot dominate the candidate count.
+        int anchorOffset = query[anchor].Position - query[0].Position;
+        int lastStart = lastPosition - (query[^1].Position - query[0].Position);
+        foreach (int position in positions[anchor])
         {
-            int i = 1;
+            int first = position - anchorOffset;
+            if (first < 0 || first > lastStart)
+            {
+                continue;
+            }
+
+            int i = 0;
             for (; i < query.Count; i++)
             {
                 int delta = query[i].Position - query[0].Position;
-                if (first > int.MaxValue - delta || Array.BinarySearch(positions[i], first + delta) < 0)
+                if (i != anchor && Array.BinarySearch(positions[i], first + delta) < 0)
                 {
                     break;
                 }

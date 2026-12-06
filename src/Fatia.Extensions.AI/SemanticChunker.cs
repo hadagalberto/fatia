@@ -40,7 +40,9 @@ public sealed class SemanticChunker
             }
         }
 
-        return writer.Finish();
+        var chunks = writer.Finish();
+        cancellationToken.ThrowIfCancellationRequested();
+        return chunks;
     }
 
     private async Task<double[]> EmbedAsync(string text, IReadOnlyList<int> ends, CancellationToken cancellationToken)

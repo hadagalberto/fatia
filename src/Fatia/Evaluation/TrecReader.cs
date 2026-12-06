@@ -7,6 +7,8 @@ namespace Fatia.Evaluation;
 /// <summary>Reads TREC whitespace-delimited relevance judgments and scored runs.</summary>
 public static class TrecReader
 {
+    private static readonly UTF8Encoding StrictUtf8 = new(false, true);
+
     public static IReadOnlyDictionary<string, IReadOnlyDictionary<string, int>> ReadQrels(TextReader reader)
     {
         var topics = new Dictionary<string, Dictionary<string, int>>(StringComparer.Ordinal);
@@ -72,6 +74,15 @@ public static class TrecReader
             if (line.Contains('\0', StringComparison.Ordinal))
             {
                 throw InvalidLine(number, "NUL characters are not allowed.");
+            }
+
+            try
+            {
+                StrictUtf8.GetByteCount(line);
+            }
+            catch (EncoderFallbackException)
+            {
+                throw InvalidLine(number, "Text must contain valid Unicode.");
             }
 
             if (ParseRow(line.AsSpan().TrimStart(), fieldCount, number) is { } fields)
@@ -152,7 +163,7 @@ public static class TrecReader
                 }
             }
 
-            return right.MoveNext() ? -1 : StringComparer.Ordinal.Compare(x, y);
+            return right.MoveNext() ? -1 : 0;
         }
     }
 }

@@ -140,6 +140,29 @@ public sealed class SemanticChunkerTests
 
     // GenerateAsync preserves input order and receives the caller's token per
     // https://learn.microsoft.com/dotnet/api/microsoft.extensions.ai.iembeddinggenerator-2.generateasync
+    [Fact]
+    public async Task CancellationDuringTheFinalChunkPreventsReturningIt()
+    {
+        // A single sentence never calls the provider. The custom metric cancels during
+        // chunking, so SplitAsync must observe cancellation before returning the result.
+        using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
+        using var fake = new FakeEmbeddingGenerator(_ => [1, 0]);
+        var chunker = new SemanticChunker(fake);
+        var error = await Assert.ThrowsAnyAsync<OperationCanceledException>(() => chunker.SplitAsync("Quartz.",
+            new ChunkOptions(20) { LengthFunction = new CancellingLength(cancellation) }, cancellation.Token));
+        Assert.Equal(cancellation.Token, error.CancellationToken);
+        Assert.Empty(fake.Batches);
+    }
+
+    private sealed class CancellingLength(CancellationTokenSource cancellation) : ILengthFunction
+    {
+        public int GetLength(ReadOnlySpan<char> text)
+        {
+            cancellation.Cancel();
+            return text.Length;
+        }
+    }
+
     private sealed class FakeEmbeddingGenerator(Func<string, float[]?> embed) : IEmbeddingGenerator<string, Embedding<float>>
     {
         internal List<string[]> Batches { get; } = [];

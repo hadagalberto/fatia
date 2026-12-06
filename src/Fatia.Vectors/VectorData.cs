@@ -8,12 +8,17 @@ internal sealed class VectorData
     private const int MaximumCode = sbyte.MaxValue;
     private const float SmallDistance = 1e-18f;
     private const float SmallDot = 1e-36f;
+    private const double DotCancellationRatio = 1.0 / 4096;
     internal const double MinimumScale = (double)float.Epsilon / MaximumCode;
     internal const double MaximumScale = (double)float.MaxValue / MaximumCode;
 
     internal static UTF8Encoding StrictUtf8 { get; } = new(false, true);
 
-    internal VectorData(float[] coordinates) => Coordinates = coordinates;
+    internal VectorData(float[] coordinates, double lengthSquared)
+    {
+        Coordinates = coordinates;
+        Norm = Math.Sqrt(lengthSquared);
+    }
 
     internal VectorData(sbyte[] codes, double scale)
     {
@@ -25,13 +30,13 @@ internal sealed class VectorData
             squares += code * code;
         }
 
-        CodeNorm = Math.Sqrt(squares);
+        Norm = Math.Sqrt(squares);
     }
 
     internal float[]? Coordinates { get; }
     internal sbyte[]? Codes { get; }
     internal double Scale { get; }
-    private double CodeNorm { get; }
+    private double Norm { get; }
 
     internal static void ValidateId(string id)
     {
@@ -101,7 +106,7 @@ internal sealed class VectorData
             }
         }
 
-        return new VectorData(coordinates);
+        return new VectorData(coordinates, lengthSquared);
     }
 
     internal double Cost(VectorData other, VectorMetric metric)
@@ -112,7 +117,7 @@ internal sealed class VectorData
         }
 
         return other.Coordinates is float[] coordinates
-            ? FloatCost(Coordinates, coordinates, metric)
+            ? FloatCost(Coordinates, coordinates, metric, Norm * other.Norm)
             : other.CostFromFloat(Coordinates, metric);
     }
 
@@ -131,42 +136,60 @@ internal sealed class VectorData
             return Math.Sqrt(total);
         }
 
+        if (metric == VectorMetric.Dot)
+        {
+            var dot = new CompensatedSum();
+            for (int i = 0; i < codes.Length; i++)
+            {
+                dot.Add((double)query[i] * codes[i]);
+            }
+
+            return -(dot.Value * Scale);
+        }
+
         for (int i = 0; i < codes.Length; i++)
         {
             total += (double)query[i] * codes[i];
         }
 
-        return metric == VectorMetric.Dot ? -(total * Scale) : -Math.Clamp(total / CodeNorm, -1, 1);
+        return -Math.Clamp(total / Norm, -1, 1);
     }
 
-    private static double FloatCost(ReadOnlySpan<float> left, ReadOnlySpan<float> right, VectorMetric metric)
+    private static double FloatCost(ReadOnlySpan<float> left, ReadOnlySpan<float> right, VectorMetric metric,
+        double normProduct)
     {
         if (metric == VectorMetric.Cosine)
         {
             return -Math.Clamp(TensorPrimitives.Dot(left, right), -1, 1);
         }
 
-        // The float SIMD kernels can overflow or underflow in the intermediate
-        // sums, even when the corresponding double result is representable.
-        float value = metric == VectorMetric.L2
-            ? TensorPrimitives.Distance(left, right)
-            : TensorPrimitives.Dot(left, right);
-        if (float.IsFinite(value) && Math.Abs(value) >= (metric == VectorMetric.L2 ? SmallDistance : SmallDot))
+        if (metric == VectorMetric.Dot)
         {
-            return metric == VectorMetric.L2 ? value : -value;
+            float value = TensorPrimitives.Dot(left, right);
+            // The product of the norms bounds the sum of absolute products. Recheck
+            // a small residual relative to this bound even if the SIMD sum was finite.
+            if (float.IsFinite(value) && Math.Abs(value) >= Math.Max(SmallDot, normProduct * DotCancellationRatio))
+            {
+                return -value;
+            }
+
+            var dot = new CompensatedSum();
+            for (int i = 0; i < left.Length; i++)
+            {
+                dot.Add((double)left[i] * right[i]);
+            }
+
+            return -dot.Value;
+        }
+
+        // SIMD distance can overflow or underflow before the square root.
+        float distance = TensorPrimitives.Distance(left, right);
+        if (float.IsFinite(distance) && distance >= SmallDistance)
+        {
+            return distance;
         }
 
         double total = 0;
-        if (metric == VectorMetric.Dot)
-        {
-            for (int i = 0; i < left.Length; i++)
-            {
-                total += (double)left[i] * right[i];
-            }
-
-            return -total;
-        }
-
         for (int i = 0; i < left.Length; i++)
         {
             double delta = (double)left[i] - right[i];
@@ -199,6 +222,22 @@ internal sealed class VectorData
 
         return metric == VectorMetric.Dot
             ? -(dot * Scale * other.Scale)
-            : -Math.Clamp(dot / (CodeNorm * other.CodeNorm), -1, 1);
+            : -Math.Clamp(dot / (Norm * other.Norm), -1, 1);
+    }
+
+    private struct CompensatedSum
+    {
+        private double total;
+        private double correction;
+
+        internal readonly double Value => total + correction;
+
+        internal void Add(double term)
+        {
+            // Neumaier summation also recovers rounding when the new term dominates the running sum.
+            double next = total + term;
+            correction += Math.Abs(total) >= Math.Abs(term) ? (total - next) + term : (term - next) + total;
+            total = next;
+        }
     }
 }

@@ -4,7 +4,7 @@
 
 ## Exact search
 
-Cosine ranks by the cosine of the angle between vectors and requires nonzero norms. Dot ranks by inner product. L2 ranks by increasing Euclidean distance. Equal computed scores are ordered by ordinal ID. Scores are returned as doubles. The float32 paths use [TensorPrimitives](https://learn.microsoft.com/en-us/dotnet/api/system.numerics.tensors.tensorprimitives) for SIMD scoring, with double accumulation when the dot or distance hits the limits of single-precision arithmetic. Exact search visits every indexed vector and keeps at most `limit` candidates per worker. Pass `maxDegreeOfParallelism` greater than one to split the scan across workers.
+Cosine ranks by the cosine of the angle between vectors and requires nonzero norms. Dot ranks by inner product. L2 ranks by increasing Euclidean distance. Equal computed scores are ordered by ordinal ID. Scores are returned as doubles. The float32 paths use SIMD scoring with double accumulation at the limits of single-precision arithmetic. Dot scoring also uses compensated double accumulation when the SIMD result is small relative to the product of the vector norms. Float32 queries against int8 vectors use compensated accumulation for dot scores. Exact search visits every indexed vector and keeps at most `limit` candidates per worker. Pass `maxDegreeOfParallelism` greater than one to split the scan across workers. [TensorPrimitives](https://learn.microsoft.com/en-us/dotnet/api/system.numerics.tensors.tensorprimitives)
 
 Here both distances can be calculated by hand. The origin is 1 unit from the query and `ridge` is 2 units away.
 

@@ -1,5 +1,7 @@
 using System.Globalization;
+using System.Text;
 using Fatia.Cli;
+using Fatia.Evaluation;
 
 namespace Fatia.Tests;
 
@@ -51,8 +53,120 @@ public sealed class EvaluationCliTests
     [InlineData("{}", "positive vector dimension")]
     [InlineData("null", "dataset is empty")]
     [InlineData("{\"dimensions\":1,\"documents\":[null],\"queries\":[null]}", "must have an ID, text and a vector")]
+    [InlineData("{\"dimensions\":1,\"documents\":[{\"id\":\"\\ud800\"}]}", "Evaluation failed.")]
     public Task InvalidDatasetIsReported(string dataset, string message) =>
         CheckEvaluationFiles(dataset, "q 0 d 1\n", 2, message);
+
+    [Fact]
+    public Task DuplicateDatasetPropertiesCannotOverrideAnEarlierValue()
+    {
+        // RFC 8259 §4 calls for unique object names across implementations.
+        const string dataset = """
+            {"dimensions":2,"\u0064imensions":1,"documents":[{"id":"d","text":"quartz","vector":[1]}],
+            "queries":[{"id":"q","text":"quartz","vector":[1]}]}
+            """;
+        return CheckEvaluationFiles(dataset, "q 0 d 1\n", 2, "Evaluation failed.");
+    }
+
+    [Fact]
+    public async Task DuplicateBaselineFloorCannotTurnAFailureIntoAPass()
+    {
+        // The bundled corpus has two positives at cutoff 3. A precision floor of 1 must
+        // fail, and a second spelling of the same member cannot replace it (RFC 8259 §4).
+        const string baseline = """
+            {"cutoff":3,"floors":{"P@3":1,"\u0050@3":0,"R@3":0,"MRR":0,"MAP":0,
+            "nDCG@3 (linear)":0,"nDCG@3 (exp)":0,"Hit rate@3":0}}
+            """;
+        string path = Path.Combine(AppContext.BaseDirectory, Guid.NewGuid().ToString("N") + ".json");
+        try
+        {
+            File.WriteAllText(path, baseline);
+            using var output = new StringWriter(CultureInfo.InvariantCulture);
+            using var error = new StringWriter(CultureInfo.InvariantCulture);
+            Assert.Equal(2, await CliProgram.RunAsync(["eval", "--baseline", path], output, error,
+                TestContext.Current.CancellationToken));
+            Assert.DoesNotContain("Baseline passed.", output.ToString(), StringComparison.Ordinal);
+            Assert.Contains("Evaluation failed.", error.ToString(), StringComparison.Ordinal);
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+    }
+
+    [Theory]
+    [InlineData("\u001b\r\n\u009b\u2028\u202e")]
+    [InlineData("\u0000\u0007\u007f\u2029")]
+    public async Task DiagnosticsEscapeInputThatCanChangeTerminalOrLogRendering(string controls)
+    {
+        // The argument must stay visible in one diagnostic line without emitting its controls.
+        using var output = new StringWriter(CultureInfo.InvariantCulture);
+        using var error = new StringWriter(CultureInfo.InvariantCulture);
+        Assert.Equal(2, await CliProgram.RunAsync(["eval", "--invalid" + controls + "suffix", "0"], output, error,
+            TestContext.Current.CancellationToken));
+        string escaped = string.Concat(controls.Select(c => FormattableString.Invariant($"\\u{(int)c:X4}")));
+        Assert.Equal($"Evaluation failed. Unknown evaluation option '--invalid{escaped}suffix'.{error.NewLine}", error.ToString());
+        Assert.Empty(output.ToString());
+    }
+
+    [Fact]
+    public async Task DiagnosticsBoundOutputEvenWhenEscapingExpandsTheInput()
+    {
+        using var output = new StringWriter(CultureInfo.InvariantCulture);
+        using var error = new StringWriter(CultureInfo.InvariantCulture);
+        string option = "--invalid" + new string('\u001b', 8_192);
+        Assert.Equal(2, await CliProgram.RunAsync(["eval", option, "0"], output, error,
+            TestContext.Current.CancellationToken));
+        // Keep a short diagnostic even when each input character expands to a six-character escape.
+        Assert.InRange(error.ToString().Length, 1, 1_024 + error.NewLine.Length);
+        Assert.DoesNotContain('\u001b', error.ToString());
+        Assert.EndsWith("…" + error.NewLine, error.ToString(), StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData(65001, false)]
+    [InlineData(65001, true)]
+    [InlineData(1200, true)]
+    [InlineData(1201, true)]
+    [InlineData(12000, true)]
+    [InlineData(12001, true)]
+    public async Task MalformedQrelsCannotAliasAValidReplacementCharacterId(int codePage, bool includeBom)
+    {
+        const string dataset = """
+            {"dimensions":1,"documents":[{"id":"\ufffd","text":"quartz","vector":[1]}],
+            "queries":[{"id":"q","text":"quartz","vector":[1]}]}
+            """;
+        var encoding = Encoding.GetEncoding(codePage);
+        byte[] bom = includeBom ? encoding.GetPreamble() : [];
+        // Each malformed sequence is distinct from the valid encoding of U+FFFD. Replacing
+        // the sequence at decode time would silently award relevance to a different ID.
+        byte[] malformed = codePage switch
+        {
+            65001 => [0xff],
+            1200 => [0x00, 0xd8],
+            1201 => [0xd8, 0x00],
+            12000 => [0x00, 0xd8, 0x00, 0x00],
+            _ => [0x00, 0x00, 0xd8, 0x00],
+        };
+        await CheckEvaluationFiles(dataset, "q 0 \ufffd 1\n", 0, "MRR               1.000000",
+            [.. bom, .. encoding.GetBytes("q 0 \ufffd 1\n")]);
+        await CheckEvaluationFiles(dataset, "", 2, "invalid Unicode",
+            [.. bom, .. encoding.GetBytes("q 0 "), .. malformed, .. encoding.GetBytes(" 1\n")]);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void JudgmentsCanBeReadFromAStreamThatCannotSeek(bool includeBom)
+    {
+        // A file path can refer to a pipe. The prefix probe must preserve the bytes
+        // it reads, including a UTF-8 scalar split at the end of the probe.
+        byte[] prefix = includeBom ? Encoding.UTF8.GetPreamble() : [];
+        string topic = includeBom ? "é" : "qryé";
+        using var stream = new NonSeekableJudgments([.. prefix, .. Encoding.UTF8.GetBytes($"{topic} 0 doc 2\n")]);
+        using var reader = EvaluationCommand.OpenJudgments(stream);
+        Assert.Equal(2, TrecReader.ReadQrels(reader)[topic]["doc"]);
+    }
 
     [Fact]
     public async Task DefaultConfigPrintsTheHandCalculatedMetricsAndPassesTheBaseline()
@@ -126,7 +240,8 @@ public sealed class EvaluationCliTests
         Assert.NotEmpty(error.ToString());
     }
 
-    private static async Task CheckEvaluationFiles(string dataset, string judgments, int code, string message)
+    private static async Task CheckEvaluationFiles(string dataset, string judgments, int code, string message,
+        byte[]? judgmentBytes = null)
     {
         string directory = Directory.CreateDirectory(Path.Combine(AppContext.BaseDirectory, Guid.NewGuid().ToString("N"))).FullName;
         string datasetPath = Path.Combine(directory, "synthetic.json");
@@ -134,7 +249,7 @@ public sealed class EvaluationCliTests
         try
         {
             File.WriteAllText(datasetPath, dataset);
-            File.WriteAllText(qrelsPath, judgments);
+            File.WriteAllBytes(qrelsPath, judgmentBytes ?? Encoding.UTF8.GetBytes(judgments));
             using var output = new StringWriter(CultureInfo.InvariantCulture);
             using var error = new StringWriter(CultureInfo.InvariantCulture);
             Assert.Equal(code, await CliProgram.RunAsync(["eval", "--dataset", datasetPath, "--qrels", qrelsPath],
@@ -148,5 +263,17 @@ public sealed class EvaluationCliTests
             File.Delete(qrelsPath);
             Directory.Delete(directory, recursive: false);
         }
+    }
+
+    private sealed class NonSeekableJudgments(byte[] bytes) : MemoryStream(bytes)
+    {
+        public override bool CanSeek => false;
+        public override long Position
+        {
+            get => throw new NotSupportedException();
+            set => throw new NotSupportedException();
+        }
+
+        public override long Seek(long offset, SeekOrigin loc) => throw new NotSupportedException();
     }
 }

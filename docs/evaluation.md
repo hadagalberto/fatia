@@ -11,7 +11,7 @@
 | nDCG@k | Sum of gains discounted by `log2(rank + 1)`, divided by the corresponding ideal sum over all judgments. Linear gain uses the grade. Exponential gain uses `2^grade − 1` for positive grades. [Burges et al.](https://doi.org/10.1145/1102351.1102363) |
 | Hit rate@k | One if any relevant result appears through rank k, otherwise zero. |
 
-`TrecReader.ReadQrels` accepts four columns, `query-id iteration document-id relevance`. `TrecReader.ReadRun` accepts six, `query-id iteration document-id rank score run-id`. Columns are separated by whitespace. Blank lines and lines starting with `#` after whitespace are allowed. Rows with NUL characters or the wrong column count fail with a line number. IDs are case-sensitive and duplicates for the same query fail. Relevance grades accept the full signed 32-bit range, and run scores are finite invariant-culture numbers. The reader orders runs by descending score and breaks ties by descending UTF-8 document ID, matching trec_eval's sort even when the submitted rank column differs. [TREC formats](https://github.com/usnistgov/trec_eval/blob/main/formats.c), [trec_eval ranking](https://github.com/usnistgov/trec_eval/blob/main/form_res_rels.c)
+`TrecReader.ReadQrels` accepts four columns, `query-id iteration document-id relevance`. `TrecReader.ReadRun` accepts six, `query-id iteration document-id rank score run-id`. Columns are separated by whitespace. Blank lines and lines starting with `#` after whitespace are allowed. Rows with NUL characters, unpaired surrogates, or the wrong column count fail with a line number. IDs are case-sensitive and duplicates for the same query fail. Relevance grades accept the full signed 32-bit range, and run scores are finite invariant-culture numbers. The reader orders runs by descending score and breaks ties by descending UTF-8 document ID, matching trec_eval's sort even when the submitted rank column differs. [TREC formats](https://github.com/usnistgov/trec_eval/blob/main/formats.c), [trec_eval ranking](https://github.com/usnistgov/trec_eval/blob/main/form_res_rels.c)
 
 ~~~csharp
 using System;
@@ -55,6 +55,8 @@ Hit rate@3        1.000000
 ~~~
 
 The CLI accepts `--dataset` and `--qrels` paths, `--fusion rrf|min-max|z-score`, `--lexical-weight` in [0, 1], `--depth` for both retrieval stages, and `--k` for the metric cutoff. The default weight is 0.5. Candidate depth and cutoff both default to 3. The dataset JSON contains `dimensions` and arrays of `documents` and `queries`, each with an `id`, `text`, and a float32 `vector`. The qrels must cover the same query IDs and refer to documents in the dataset. The CLI evaluates the full fused candidate pool for MRR and MAP.
+
+The CLI accepts qrels encoded as UTF-8, or as UTF-16 or UTF-32 with a byte order mark. Invalid encoded data and duplicate recognized JSON properties or baseline metric keys produce input errors. Diagnostics escape control and formatting characters and limit input-derived errors to 1,024 UTF-16 code units before the line ending. [RFC 8259 §4](https://www.rfc-editor.org/rfc/rfc8259.html#section-4)
 
 CI uses `--baseline data/evaluation/baseline.json` with the default retriever. A metric below its floor by more than 10⁻¹² exits with status 1. Invalid inputs and baseline files exit with status 2. A successful run exits with status 0. The [baseline file](../data/evaluation/baseline.json) records all seven floors at cutoff 3.
 

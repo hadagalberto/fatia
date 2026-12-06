@@ -49,3 +49,34 @@ The Release build and analyzers completed with zero warnings and errors. The for
 - Snapshot digests protect against accidental corruption. Authentication, confidential storage, crash-safe file replacement, stream deadlines, and total decoding resource limits remain out of scope.
 - HNSW remains approximate and the synthetic evaluation gate checks regression cases on a small, deliberately constructed corpus. Provider-side embedding privacy and availability depend on the configured generator. VectorData filters and record copiers are trusted application code.
 - The local checks ran on Windows x64. The orchestrator's GitHub Actions run is needed for Linux, macOS, and Linux Native AOT execution.
+
+## Correctness and security pass
+
+| ID | Severity | Location | Description | Fix | Test |
+| --- | --- | --- | --- | --- | --- |
+| CS-01 | Medium | `EvaluationCommand.cs` | The CLI echoed untrusted values from exception messages. Control characters could change terminal or log rendering, and long values could flood diagnostic output. | Escape controls, formatting characters, and line separators. Limit input-derived diagnostics to 1,024 UTF-16 code units per line. | `DiagnosticsEscapeInputThatCanChangeTerminalOrLogRendering`, `DiagnosticsBoundOutputEvenWhenEscapingExpandsTheInput` |
+| CS-02 | Medium | `EvaluationCommand.cs` | Duplicate dataset members and baseline keys silently used the last value. A duplicate precision floor could make the baseline pass when the original floor would fail. | Reject duplicate recognized JSON members and metric keys, including equivalent escaped names. | `DuplicateDatasetPropertiesCannotOverrideAnEarlierValue`, `DuplicateBaselineFloorCannotTurnAFailureIntoAPass`. [RFC 8259 §4](https://www.rfc-editor.org/rfc/rfc8259.html#section-4) |
+| CS-03 | Medium | `EvaluationCommand.cs`, `TrecReader.cs` | The qrels decoder mapped malformed byte sequences to valid replacement-character IDs. TREC readers given a `TextReader` could also retain lone surrogates as keys while using replacement characters for tie sorting. | Decode judgment files strictly while retaining supported BOMs and nonseekable inputs. Reject malformed Unicode in TREC rows before reading fields. | `MalformedQrelsCannotAliasAValidReplacementCharacterId`, `UnpairedSurrogatesCannotRepresentUtf8Identifiers`, `JudgmentsCanBeReadFromAStreamThatCannotSeek` |
+| CS-04 | Medium | `FieldPostings.cs` | A repeated gapped query held the index lock while rescanning many common first-term occurrences, even when a rare final term ruled them out. The adversarial lookup took about 7.7 seconds before the fix on Windows x64. | Anchor each candidate document on its shortest required posting list and bound possible starts by the document's last position. | `RareGappedPhraseTermDoesNotRequireTestingEveryCommonTermPosition`, `PhraseMatchesASeededDirectPositionOracle` |
+| CS-05 | Medium | `VectorData.cs`, `HnswIndex.Persistence.cs` | Opposite-sign products could erase a representable residual from a dot score, creating a false tie. This also affected int8 HNSW searches because their float32 query products used an uncompensated sum. | Recheck small float32 dot results relative to the input norms. Use compensated double accumulation for the fallback and float32 queries against int8 vectors. Recover the norm from stored float32 coordinates when loading. | `DotKeepsTheResidualBetweenCancellingLargeProducts`, `FiniteFloatDotRechecksCancellationBetweenRoundedProducts`, `SeededMixedMagnitudeDotRankingMatchesAnExactIntegerOracle` |
+| CS-06 | Low | `InMemoryVectorStoreCollection.cs` | Record copy and projection callbacks could cancel a request while the adapter still returned or yielded the record. | Check cancellation after projection and before publishing results. | `CancellationDuringProjectionDoesNotPublishARecord` covers key, key batch, filtered retrieval, and search. |
+| CS-07 | Low | `SemanticChunker.cs` | A custom length function could request cancellation while the last chunk was being measured, and splitting still returned successfully. | Observe cancellation before returning the completed chunks. | `CancellationDuringTheFinalChunkPreventsReturningIt` |
+
+### Suspected issues not confirmed
+
+- Negative VectorData offsets appeared able to reach the paging arithmetic. The Microsoft options reject negative `Skip` values when assigned, including `int.MinValue`.
+- Malformed Unicode in dataset JSON appeared able to throw outside the CLI's handled error path. An unpaired `\ud800` escape in a dataset item is reported as an input error.
+- The audit did not measure total allocation for a fully supplied, maximum-sized snapshot or reproduce a separate hardware-dependent cosine or L2 ordering defect. Lexical and vector snapshot mutation tests, ordinal tie cases, and HNSW recall gates remain in place.
+
+### Known limitations
+
+- Gapped phrase lookup can still be expensive when every required term has many occurrences. Broad prefix queries and arbitrary input sizes have no global resource budget. The performance regression checks remain opt-in.
+- Snapshot checksums detect corruption. Callers are responsible for provenance, storage security, and resource limits for hostile streams. The 64 MiB cap limits encoded payload size.
+- Score precision still depends on floating-point execution and int8 quantization. HNSW is approximate. The new numerical checks cover reproducible dot-product failures and exact rankings on bounded synthetic inputs.
+- The CLI opens caller-specified files and buffers the evaluation data in memory. VectorData callbacks run application code, and embedding providers receive configured inputs. The library does not sanitize chunk text for rendering.
+
+### Verification
+
+NuGet's direct and transitive vulnerability check reported no advisories across the seven projects against the configured NuGet source. The package versions, public signatures, snapshot layouts, and GitHub Actions workflows are unchanged.
+
+Windows x64 passed the Release build with warnings as errors, format check, all 314 tests with the per-assembly coverage gate, both opt-in phrase regressions, the evaluation baseline, the managed smoke test, and local package creation. Linux, macOS, and Linux Native AOT require the GitHub Actions run.

@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Fixed evaluation input validation for duplicate dataset properties, duplicate baseline floors, and malformed Unicode in TREC rows. Escape control characters and bound evaluation error output.
+- Reduced gapped phrase lookup work when a rare term constrains the match. Recovered dot-product scores lost to cancellation between large products.
+- Observe cancellation during final semantic chunking and VectorData record projection before returning results.
 - Fixed Unicode 17.0 grapheme boundaries, Go declaration chunking, and semantic cuts caused by floating-point rounding.
 - Reduced allocation when rejecting truncated snapshots or malformed TREC rows, rejected NUL in TREC files, and made contiguous phrase matching linear in the candidate text.
 - Fixed cancellation during VectorData filtering and added manual dispatch and NuGet caching to CI.

@@ -1,3 +1,4 @@
+using System.Numerics;
 using Fatia.Vectors;
 
 namespace Fatia.Tests;
@@ -127,6 +128,79 @@ public sealed class VectorSearchTests
                 double actual = Assert.Single(hits, hit => hit.Id == id).Score;
                 Assert.InRange(actual / expected, 1 - 1e-12, 1 + 1e-12);
             }
+        }
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(64)]
+    [InlineData(127)]
+    public void DotKeepsTheResidualBetweenCancellingLargeProducts(int exponent)
+    {
+        float scale = MathF.ScaleB(1, exponent);
+        var exact = new ExactVectorIndex(3, VectorMetric.Dot);
+        var graph = new HnswIndex(3, VectorMetric.Dot);
+        var quantized = new HnswIndex(3, VectorMetric.Dot, new HnswOptions(useInt8: true));
+        float[] query = [scale, 1, -scale];
+        exact.Add("zero", [0, 0, 0]);
+        exact.Add("residual", [127, 127, 127]);
+        graph.Add("zero", [0, 0, 0]);
+        graph.Add("residual", [127, 127, 127]);
+        quantized.Add("zero", [0, 0, 0]);
+        quantized.Add("residual", [127, 127, 127]);
+
+        // (scale * 127) + 127 - (scale * 127) is exactly 127. The quantized
+        // vector has scale 1, so its decoded coordinates are the same integers.
+        foreach (var hits in new[] { exact.Search(query), graph.Search(query), quantized.Search(query) })
+        {
+            Assert.Collection(hits, hit => AssertHit(hit, "residual", 127), hit => AssertHit(hit, "zero", 0));
+        }
+    }
+
+    [Fact]
+    public void FiniteFloatDotRechecksCancellationBetweenRoundedProducts()
+    {
+        float step = MathF.ScaleB(1, -23);
+        float[] query = [1 + step, 1 + (2 * step)];
+        float[] stored = [1 + (3 * step), -(1 + step)];
+        var index = new ExactVectorIndex(2, VectorMetric.Dot);
+        index.Add("residual", stored);
+        var graph = new HnswIndex(2, VectorMetric.Dot);
+        graph.Add("residual", stored);
+        using var snapshot = new MemoryStream(HnswPersistenceTests.Save(graph));
+
+        // (1+u)(1+3u) - (1+2u)(1+u) simplifies to u + u². Each input is an
+        // exact binary32 value, and the two exact products fit in binary64.
+        double expected = step + ((double)step * step);
+        Assert.Equal(expected, Assert.Single(index.Search(query)).Score);
+        Assert.Equal(expected, Assert.Single(HnswIndex.Load(snapshot).Search(query)).Score);
+    }
+
+    [Fact]
+    public void SeededMixedMagnitudeDotRankingMatchesAnExactIntegerOracle()
+    {
+        var random = new Random(46173);
+        var index = new ExactVectorIndex(6, VectorMetric.Dot);
+        var expected = new List<(string Id, double Score)>();
+        for (int i = 0; i < 32; i++)
+        {
+            string id = FormattableString.Invariant($"row-{i:D2}");
+            float magnitude = MathF.ScaleB(1, random.Next(55, 128));
+            float[] coordinates = [magnitude, -magnitude, random.Next(-20, 21), random.Next(-20, 21),
+                random.Next(-20, 21), random.Next(-20, 21)];
+            random.Shuffle(coordinates);
+            index.Add(id, coordinates);
+            // The query is all ones and every coordinate is integral. BigInteger sums
+            // their exact values without depending on the float accumulation order.
+            var sum = coordinates.Aggregate(BigInteger.Zero, (total, coordinate) => total + new BigInteger(coordinate));
+            expected.Add((id, (double)sum));
+        }
+
+        var ranked = expected.OrderByDescending(hit => hit.Score).ThenBy(hit => hit.Id, StringComparer.Ordinal);
+        foreach (int workers in new[] { 1, 4 })
+        {
+            var actual = index.Search([1, 1, 1, 1, 1, 1], expected.Count, workers);
+            Assert.Equal(ranked, actual.Select(hit => (hit.Id, hit.Score)));
         }
     }
 
