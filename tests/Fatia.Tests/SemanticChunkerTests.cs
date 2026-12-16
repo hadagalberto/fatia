@@ -68,6 +68,22 @@ public sealed class SemanticChunkerTests
         }
     }
 
+    [Theory]
+    [InlineData(SemanticThreshold.Percentile)]
+    [InlineData(SemanticThreshold.StandardDeviation)]
+    [InlineData(SemanticThreshold.Gradient)]
+    public async Task PositiveRescalingCannotCreateATopicBreak(SemanticThreshold threshold)
+    {
+        // Every vector points in direction (1,1). Normalizing removes the scale,
+        // giving cosine 1 and distances and distance gradients all equal to zero.
+        const string source = "First. Second. Third. Fourth.";
+        using var fake = new FakeEmbeddingGenerator(text => text[0] == 'F' ? [3, 3] : [1, 1]);
+        var chunker = new SemanticChunker(fake, new SemanticChunkerOptions(threshold, thresholdValue: 0.5,
+            windowRadius: 0, batchSize: 2));
+        var chunks = await chunker.SplitAsync(source, new ChunkOptions(source.Length), TestContext.Current.CancellationToken);
+        Assert.Equal(source, Assert.Single(chunks).Text);
+    }
+
     [Fact]
     public async Task CancellationReachesGeneratorAndPrecancelledRequestsDoNotEmbed()
     {
@@ -124,6 +140,29 @@ public sealed class SemanticChunkerTests
 
     // GenerateAsync preserves input order and receives the caller's token per
     // https://learn.microsoft.com/dotnet/api/microsoft.extensions.ai.iembeddinggenerator-2.generateasync
+    [Fact]
+    public async Task CancellationDuringTheFinalChunkPreventsReturningIt()
+    {
+        // A single sentence never calls the provider. The custom metric cancels during
+        // chunking, so SplitAsync must observe cancellation before returning the result.
+        using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
+        using var fake = new FakeEmbeddingGenerator(_ => [1, 0]);
+        var chunker = new SemanticChunker(fake);
+        var error = await Assert.ThrowsAnyAsync<OperationCanceledException>(() => chunker.SplitAsync("Quartz.",
+            new ChunkOptions(20) { LengthFunction = new CancellingLength(cancellation) }, cancellation.Token));
+        Assert.Equal(cancellation.Token, error.CancellationToken);
+        Assert.Empty(fake.Batches);
+    }
+
+    private sealed class CancellingLength(CancellationTokenSource cancellation) : ILengthFunction
+    {
+        public int GetLength(ReadOnlySpan<char> text)
+        {
+            cancellation.Cancel();
+            return text.Length;
+        }
+    }
+
     private sealed class FakeEmbeddingGenerator(Func<string, float[]?> embed) : IEmbeddingGenerator<string, Embedding<float>>
     {
         internal List<string[]> Batches { get; } = [];

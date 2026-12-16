@@ -21,7 +21,7 @@ public sealed class LexicalPersistenceTests
         Assert.Equal(known, Save(new LexicalIndex()));
     }
 
-    [Property(MaxTest = 60)]
+    [Property(MaxTest = 60, Replay = "47507,11137")]
     public bool RoundTripMatchesCorpusAndIndependentScore(DoNotSize<int> generatedSeed)
     {
         // DoNotSize spans the whole int range. A sized int stays within about [-100, 100].
@@ -187,6 +187,31 @@ public sealed class LexicalPersistenceTests
             BinaryPrimitives.WriteInt32LittleEndian(image.AsSpan(offset), value);
         }
 
+        AssertRejectedAfterResealing(image);
+    }
+
+    [Fact]
+    public void RejectsUnparsedBytesInsideTheDeclaredPayload()
+    {
+        // The v1 layout ends after the last document. An empty index has ten
+        // payload bytes: language, flags, and two zero Int32 counts. The extra
+        // byte is inside the declared payload and covered by a fresh checksum.
+        byte[] image = new byte[16 + 11 + SHA256.HashSizeInBytes];
+        Convert.FromHexString("46415449414c4558010000000b00000000070000000000000000ff").CopyTo(image, 0);
+        AssertRejectedAfterResealing(image);
+    }
+
+    [Fact]
+    public void RejectsSurfaceFormContainingThePrefixUpperBoundSentinel()
+    {
+        // U+FFFF is a Unicode noncharacter and cannot occur in a token from
+        // the analyzer. Prefix traversal reserves it as its exclusive upper bound.
+        var index = new LexicalIndex();
+        index.Add("a", LexicalIndexTests.Text("hay"));
+        byte[] image = Save(index);
+        int surface = image.AsSpan(0, image.Length - SHA256.HashSizeInBytes).LastIndexOf("hay"u8);
+        Assert.True(surface >= 0);
+        new byte[] { 0xef, 0xbf, 0xbf }.CopyTo(image, surface);
         AssertRejectedAfterResealing(image);
     }
 

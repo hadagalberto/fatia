@@ -5,6 +5,18 @@ namespace Fatia.Tests;
 
 public sealed class MarkdownTests
 {
+    [Fact]
+    public void SourceSlicesPreserveUntrustedMarkupVerbatim()
+    {
+        // This is a splitter. CommonMark §4.6 treats the script as raw HTML
+        // and §6.3 preserves the raw link target in the source.
+        // https://spec.commonmark.org/0.31.2/#html-blocks
+        const string source = "<script>synthetic()</script>\r\n\r\n[example](javascript:synthetic)";
+        var chunks = new MarkdownChunker().Split(source, new ChunkOptions(16) { IncludeUtf8Offsets = true });
+        ChunkInvariantTests.AssertCoverage(source, chunks, 16, 0);
+        Assert.Equal(source, string.Concat(chunks.Select(chunk => chunk.Text)));
+    }
+
     // CommonMark 0.31.2 §4.2–4.3, §4.5, §5.2–5.3, and GFM §4.10.
     // https://spec.commonmark.org/0.31.2/ and https://github.github.com/gfm/#tables-extension-
     [Theory]

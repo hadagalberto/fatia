@@ -7,6 +7,8 @@ namespace Fatia.Evaluation;
 /// <summary>Reads TREC whitespace-delimited relevance judgments and scored runs.</summary>
 public static class TrecReader
 {
+    private static readonly UTF8Encoding StrictUtf8 = new(false, true);
+
     public static IReadOnlyDictionary<string, IReadOnlyDictionary<string, int>> ReadQrels(TextReader reader)
     {
         var topics = new Dictionary<string, Dictionary<string, int>>(StringComparer.Ordinal);
@@ -69,20 +71,70 @@ public static class TrecReader
         while (reader.ReadLine() is string line)
         {
             number++;
-            string trimmed = line.TrimStart();
-            if (trimmed.Length == 0 || trimmed.StartsWith('#'))
+            if (line.Contains('\0', StringComparison.Ordinal))
             {
-                continue;
+                throw InvalidLine(number, "NUL characters are not allowed.");
             }
 
-            string[] fields = trimmed.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries);
-            if (fields.Length != fieldCount)
+            try
+            {
+                StrictUtf8.GetByteCount(line);
+            }
+            catch (EncoderFallbackException)
+            {
+                throw InvalidLine(number, "Text must contain valid Unicode.");
+            }
+
+            if (ParseRow(line.AsSpan().TrimStart(), fieldCount, number) is { } fields)
+            {
+                yield return (fields, number);
+            }
+        }
+    }
+
+    private static string[]? ParseRow(ReadOnlySpan<char> row, int fieldCount, int number)
+    {
+        if (row.IsEmpty || row[0] == '#')
+        {
+            return null;
+        }
+
+        // Scan only the expected columns and defer copying them until the row is valid.
+        Span<Range> ranges = stackalloc Range[fieldCount];
+        int end = 0;
+        for (int field = 0; field < ranges.Length; field++)
+        {
+            while (end < row.Length && char.IsWhiteSpace(row[end]))
+            {
+                end++;
+            }
+
+            int start = end;
+            while (end < row.Length && !char.IsWhiteSpace(row[end]))
+            {
+                end++;
+            }
+
+            if (end == start)
             {
                 throw InvalidLine(number, $"Expected {fieldCount} whitespace-separated fields.");
             }
 
-            yield return (fields, number);
+            ranges[field] = start..end;
         }
+
+        if (!row[end..].TrimStart().IsEmpty)
+        {
+            throw InvalidLine(number, $"Expected {fieldCount} whitespace-separated fields.");
+        }
+
+        var fields = new string[fieldCount];
+        for (int field = 0; field < fields.Length; field++)
+        {
+            fields[field] = row[ranges[field]].ToString();
+        }
+
+        return fields;
     }
 
     private static FormatException InvalidLine(int number, string reason) =>
@@ -111,7 +163,7 @@ public static class TrecReader
                 }
             }
 
-            return right.MoveNext() ? -1 : StringComparer.Ordinal.Compare(x, y);
+            return right.MoveNext() ? -1 : 0;
         }
     }
 }

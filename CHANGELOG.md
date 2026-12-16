@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+- Identify invalid evaluation options, input files, dataset rows, and judgment IDs in CLI errors. Reserve standard output for valid evaluations, including runs that miss a baseline floor.
+- Added a contributor guide, corrected the chunking and packaging docs, and verified evaluation help and executable exit statuses in tests.
+- Added regression coverage for dotted sentence initialisms, lexical snapshot payload validation, overflowing boosted scores, and invalid metadata updates.
+- Fixed evaluation input validation for duplicate dataset properties, duplicate baseline floors, and malformed Unicode in TREC rows. Escape control characters and bound evaluation error output.
+- Reduced gapped phrase lookup work when a rare term constrains the match. Recovered dot-product scores lost to cancellation between large products.
+- Observe cancellation during final semantic chunking and VectorData record projection before returning results.
+- Fixed Unicode 17.0 grapheme boundaries, Go declaration chunking, and semantic cuts caused by floating-point rounding.
+- Reduced allocation when rejecting truncated snapshots or malformed TREC rows, rejected NUL in TREC files, and made contiguous phrase matching linear in the candidate text.
+- Fixed cancellation during VectorData filtering and added manual dispatch and NuGet caching to CI.
+
 - Added UTF-16 and optional UTF-8 source offsets, grapheme-safe overlap, and chunk metadata.
 - Added recursive, Portuguese and English sentence, CommonMark with GFM tables, and source-code splitters.
 - Added character, word, custom, cl100k_base, and o200k_base length budgets.

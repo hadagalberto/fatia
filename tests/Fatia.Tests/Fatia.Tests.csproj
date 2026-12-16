@@ -19,6 +19,9 @@
     <Using Include="Xunit" />
     <Compile Include="../Shared/ClusteredVectors.cs" Link="ClusteredVectors.cs" />
     <None Update="Fixtures/*.json" CopyToOutputDirectory="PreserveNewest" />
+    <None Update="Fixtures/GraphemeBreakTest-17.0.0.txt" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../../src/Fatia/AnalysisData/GraphemeProperties.txt" Link="Fixtures/GraphemeProperties.txt"
+          CopyToOutputDirectory="PreserveNewest" />
     <None Update="Fixtures/stemming/*" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../../README*.md;../../docs/**/*.md" Link="Documentation/%(RecursiveDir)%(Filename)%(Extension)"
           CopyToOutputDirectory="PreserveNewest" />

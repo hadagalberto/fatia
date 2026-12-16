@@ -27,6 +27,11 @@ foreach (string encoding in new[] { "cl100k_base", "o200k_base" })
         last.HeadingPath.SequenceEqual(["Intro"]), encoding);
 }
 
+// UAX #29 GB9c keeps the Devanagari consonants connected by a virama together.
+// https://www.unicode.org/reports/tr29/tr29-47.html#GB9c
+const string conjunct = "\u0915\u094d\u0924";
+Require(new RecursiveChunker().Split(conjunct, new ChunkOptions(1)).Single().Text == conjunct, "Unicode graphemes");
+
 var lexical = new LexicalIndex(new TextAnalyzer(AnalysisLanguage.Portuguese));
 lexical.Add("ridge", new Dictionary<string, string> { ["body"] = "CAFÉ" });
 lexical.Add("origin", new Dictionary<string, string> { ["body"] = "quartzo" });

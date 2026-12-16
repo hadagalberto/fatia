@@ -1,9 +1,14 @@
+using System.Text;
+
 namespace Fatia;
 
 /// <summary>Groups source code using brace or indentation heuristics for the selected language.</summary>
 public sealed class CodeChunker : IChunker
 {
     private static readonly string[] PythonContinuationKeywords = ["elif", "else", "except", "finally"];
+    private static readonly string[] GoContinuationKeywords =
+        ["case", "chan", "const", "default", "defer", "else", "for", "func", "go", "goto", "if", "import", "interface",
+         "map", "package", "range", "select", "struct", "switch", "type", "var"];
     private readonly CodeLanguage language;
 
     public CodeChunker(CodeLanguage language)
@@ -38,10 +43,13 @@ public sealed class CodeChunker : IChunker
                 decorator = content[0] == '@';
             }
 
-            char last = state.Scan(content);
+            int lastIndex = state.Scan(content);
+            char last = lastIndex < 0 ? '\0' : content[lastIndex];
             joined = last == '\\';
             if (!python && state.AtStatementBoundary &&
-                ((last == '}' && state.BraceDepth <= 1) || (last == ';' && state.BraceDepth == 0)))
+                ((last == '}' && state.BraceDepth <= 1) ||
+                 (state.BraceDepth == 0 && (last == ';' ||
+                    (language == CodeLanguage.Go && EndsImplicitGoStatement(content, lastIndex, last))))))
             {
                 writer.AddUnit(line.End);
             }
@@ -66,6 +74,52 @@ public sealed class CodeChunker : IChunker
         return false;
     }
 
+    // https://go.dev/ref/spec#Semicolons
+    private static bool EndsImplicitGoStatement(ReadOnlySpan<char> line, int lastIndex, char last)
+    {
+        if (last is ')' or ']' or '\'' or '"' or '`')
+        {
+            return true;
+        }
+
+        if (last is '+' or '-')
+        {
+            return lastIndex > 0 && line[lastIndex - 1] == last;
+        }
+
+        // Decimal floating-point literals can end with a dot. A dot following
+        // an identifier (a selector split across lines) does not end a statement.
+        int end = last == '.' ? lastIndex : lastIndex + 1;
+        int start = end;
+        while (start > 0)
+        {
+            Rune.DecodeLastFromUtf16(line[..start], out var rune, out int width);
+            if (!Rune.IsLetterOrDigit(rune) && rune.Value != '_')
+            {
+                break;
+            }
+
+            start -= width;
+        }
+
+        return start < end && (last == '.'
+            ? char.IsAsciiDigit(line[start]) && char.IsAsciiDigit(line[end - 1])
+            : !ContainsGoContinuationKeyword(line[start..end]));
+    }
+
+    private static bool ContainsGoContinuationKeyword(ReadOnlySpan<char> word)
+    {
+        foreach (string keyword in GoContinuationKeywords)
+        {
+            if (word.SequenceEqual(keyword))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
     private sealed class CodeLineScanner(CodeLanguage language)
     {
         private char quote;
@@ -77,9 +131,9 @@ public sealed class CodeChunker : IChunker
         internal int BraceDepth { get; private set; }
         internal bool AtStatementBoundary => quote == '\0' && !inBlockComment && groupDepth == 0;
 
-        internal char Scan(ReadOnlySpan<char> line)
+        internal int Scan(ReadOnlySpan<char> line)
         {
-            char last = '\0';
+            int last = -1;
             bool python = language == CodeLanguage.Python;
             for (int i = 0; i < line.Length; i++)
             {
@@ -99,6 +153,11 @@ public sealed class CodeChunker : IChunker
                 if (quote != '\0')
                 {
                     ScanQuoted(line, current, next, ref i);
+                    if (language == CodeLanguage.Go && quote == '\0')
+                    {
+                        last = i;
+                    }
+
                     continue;
                 }
 
@@ -119,7 +178,7 @@ public sealed class CodeChunker : IChunker
                     continue;
                 }
 
-                last = current;
+                last = i;
                 if (current is '"' or '\'' ||
                     (current == '`' && language is CodeLanguage.TypeScript or CodeLanguage.Go))
                 {

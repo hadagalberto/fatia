@@ -8,6 +8,7 @@
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="System.Numerics.Tensors" />
+    <InternalsVisibleTo Include="Fatia" />
     <InternalsVisibleTo Include="Fatia.Extensions.AI" />
     <None Include="../../docs/vectors.md" Pack="true" PackagePath="/" />
   </ItemGroup>

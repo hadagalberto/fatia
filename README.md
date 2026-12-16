@@ -29,6 +29,8 @@ foreach (var chunk in chunks)
 | `Fatia.Extensions.AI` | [Semantic chunking](docs/semantic.md), [cached embeddings and VectorData](docs/extensions-ai.md) |
 | `fatia` | [Evaluate the bundled synthetic corpus](docs/evaluation.md#cli-and-ci-baseline) |
 
-Build from a checkout with `dotnet build -warnaserror -c Release`. The packages are available as local build artifacts. See the [validation and packaging guide](docs/validation.md), [benchmark results](docs/benchmarks.md), [known limitations](docs/limitations.md), and [changelog](CHANGELOG.md).
+Build from a checkout with `dotnet build -warnaserror -c Release`. The validation guide shows how to create the NuGet packages locally. [Validation and packaging](docs/validation.md)
+
+See the [contributor guide](CONTRIBUTING.md) for setup and checks, [benchmark results](docs/benchmarks.md), [known limitations](docs/limitations.md), and [changelog](CHANGELOG.md).
 
 [Leia em português](README.pt-BR.md).

@@ -1,4 +1,3 @@
-using System.Globalization;
 using System.Security.Cryptography;
 using System.Text;
 
@@ -36,7 +35,7 @@ internal sealed class ChunkWriter
         this.text = text;
         this.options = options;
         this.separators = separators ?? DefaultSeparators;
-        offsets = StringInfo.ParseCombiningCharacters(text);
+        offsets = GraphemeBoundaries.GetStarts(text);
         Array.Resize(ref offsets, offsets.Length + 1);
         offsets[^1] = text.Length;
         if (options.IncludeUtf8Offsets)

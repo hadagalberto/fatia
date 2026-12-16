@@ -1,4 +1,3 @@
-using System.Globalization;
 using System.Text;
 using FsCheck.Xunit;
 
@@ -30,7 +29,7 @@ public sealed class ChunkInvariantTests
         // Prefix byte counts are independent of the implementation's incremental offset index.
         // UAX #29 §3.1 defines the extended grapheme boundaries.
         // https://www.unicode.org/reports/tr29/#Grapheme_Cluster_Boundaries
-        var boundaries = StringInfo.ParseCombiningCharacters(source).Append(source.Length).ToHashSet();
+        var boundaries = GraphemeOracle.Boundaries(source);
         int covered = 0;
         int previousStart = -1;
         for (int i = 0; i < chunks.Count; i++)
@@ -47,7 +46,7 @@ public sealed class ChunkInvariantTests
             Assert.Equal(chunk.Text.Length, chunk.Length);
             if (chunk.Length > size)
             {
-                Assert.Single(StringInfo.ParseCombiningCharacters(chunk.Text));
+                Assert.DoesNotContain(boundaries, boundary => boundary > chunk.Start && boundary < chunk.End);
             }
 
             Assert.InRange(covered - chunk.Start, 0, overlap);

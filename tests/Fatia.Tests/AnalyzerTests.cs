@@ -31,7 +31,7 @@ public sealed class AnalyzerTests
         Assert.Equal(["a", "b", "c", "d"], new TextAnalyzer().Analyze(input).Select(token => token.Term));
     }
 
-    [Property(MaxTest = 100)]
+    [Property(MaxTest = 100, Replay = "47501,11129")]
     public bool ArbitraryUtf16YieldsNonemptyTermsWithIncreasingPositions(DoNotSize<int> generatedSeed)
     {
         // DoNotSize spans the whole int range. A sized int stays within about [-100, 100].

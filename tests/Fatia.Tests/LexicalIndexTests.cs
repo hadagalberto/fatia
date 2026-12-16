@@ -4,6 +4,131 @@ namespace Fatia.Tests;
 
 public sealed class LexicalIndexTests
 {
+    [Fact]
+    public void RejectsOverflowWhenAddingBoostedFieldScores()
+    {
+        // Lucene BM25 at b=0, k1=1, tf=1 gives ln(2) in each field (N=2, df=1).
+        // https://lucenenet.apache.org/docs/4.8.0-beta00018/api/core/Lucene.Net.Search.Similarities.BM25Similarity.html
+        // A single boosted contribution remains finite, but adding both exceeds double.MaxValue.
+        var index = new LexicalIndex(fieldBoosts: new Dictionary<string, double>
+        {
+            ["title"] = double.MaxValue,
+            ["body"] = double.MaxValue,
+        });
+        index.Add("a", new Dictionary<string, string> { ["title"] = "quartz", ["body"] = "quartz" });
+        index.Add("b", new Dictionary<string, string> { ["title"] = "slate", ["body"] = "slate" });
+        var scoring = new Bm25Options(k1: 1, b: 0);
+        Assert.Equal(double.MaxValue * Math.Log(2), Assert.Single(index.Search("quartz", field: "body", scoring: scoring)).Score);
+        Assert.Throws<OverflowException>(() => index.Search("quartz", scoring: scoring));
+    }
+
+    [Fact]
+    public void RejectsNullMetadataWithoutReplacingExistingDocument()
+    {
+        // Null metadata values violate the index contract. A rejected update
+        // leaves the old document searchable, while a rejected filter cannot match it.
+        var index = new LexicalIndex();
+        index.Add("a", Text("quartz"), new Dictionary<string, string> { ["tag"] = "stone" });
+        var invalid = new Dictionary<string, string> { ["tag"] = null! };
+        Assert.Throws<ArgumentException>(() => index.Update("a", Text("slate"), invalid));
+        Assert.Throws<ArgumentException>(() => index.Search("quartz", filter: invalid));
+        Assert.Empty(index.Search("slate"));
+        Assert.Equal("a", Assert.Single(index.Search("quartz", filter: new Dictionary<string, string> { ["tag"] = "stone" })).Id);
+    }
+
+    [Fact]
+    public void LongPhraseDoesNotAllocateAQuerySizedArrayForEachCandidate()
+    {
+        // Only the complete ordered sequence can match. The decoys contain
+        // the final term so they are lexical candidates but too short for the phrase.
+        const string field = "body";
+        string query = string.Concat(Enumerable.Repeat("quartz ", 6_000)) + "slate";
+        var index = new LexicalIndex();
+        index.Add("match", new Dictionary<string, string> { [field] = query });
+        for (int i = 0; i < 96; i++)
+        {
+            index.Add(FormattableString.Invariant($"decoy-{i}"), new Dictionary<string, string> { [field] = "slate" });
+        }
+
+        long before = GC.GetAllocatedBytesForCurrentThread();
+        var hits = index.Search(query, match: LexicalMatch.Phrase);
+        long allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+        Assert.Equal("match", Assert.Single(hits).Id);
+        Assert.InRange(allocated, 0, 2 * 1024 * 1024);
+    }
+
+    [Fact]
+    public void RepeatedTermNearMatchesDoNotHideAnExactPhrase()
+    {
+        // An occurrence needs exactly N consecutive quartz tokens followed by
+        // slate. In the decoy, slate precedes all the quartz tokens.
+        bool timePerformance = Environment.GetEnvironmentVariable("FATIA_ASSERT_PERFORMANCE") == "1";
+        int count = timePerformance ? 24_000 : 192;
+        string repeated = string.Concat(Enumerable.Repeat("quartz ", count));
+        string query = repeated + "slate";
+        var index = new LexicalIndex();
+        index.Add("decoy", new Dictionary<string, string> { ["body"] = "slate " + repeated + repeated });
+        index.Add("match", new Dictionary<string, string> { ["body"] = "quartz " + query });
+        var started = System.Diagnostics.Stopwatch.StartNew();
+        Assert.Equal("match", Assert.Single(index.Search(query, match: LexicalMatch.Phrase)).Id);
+        if (timePerformance)
+        {
+            Assert.True(started.Elapsed < TimeSpan.FromSeconds(2), $"Phrase lookup took {started.Elapsed}.");
+        }
+    }
+
+    [Fact]
+    public void RareGappedPhraseTermDoesNotRequireTestingEveryCommonTermPosition()
+    {
+        // The stop word creates a gap of one token, which can be occupied by
+        // an indexed word. The only possible offset aligns the two slate tokens.
+        bool timePerformance = Environment.GetEnvironmentVariable("FATIA_ASSERT_PERFORMANCE") == "1";
+        int count = timePerformance ? 12_000 : 96;
+        string query = string.Concat(Enumerable.Repeat("quartz the ", count)) + "slate";
+        string repeated = string.Concat(Enumerable.Repeat("quartz feldspar ", count));
+        var index = new LexicalIndex(new TextAnalyzer(AnalysisLanguage.English, stem: false));
+        index.Add("decoy", Text("slate " + repeated + repeated));
+        index.Add("match", Text("granite " + repeated + "slate"));
+        var started = System.Diagnostics.Stopwatch.StartNew();
+        Assert.Equal("match", Assert.Single(index.Search(query, match: LexicalMatch.Phrase)).Id);
+        if (timePerformance)
+        {
+            Assert.True(started.Elapsed < TimeSpan.FromSeconds(2), $"Gapped phrase lookup took {started.Elapsed}.");
+        }
+    }
+
+    [Fact]
+    public void PhraseMatchesASeededDirectPositionOracle()
+    {
+        string[] vocabulary = ["slate", "quartz", "granite", "the"];
+        var random = new Random(53781);
+        string[][] documents = Enumerable.Range(0, 20).Select(_ => Draw(18)).ToArray();
+        var index = new LexicalIndex(new TextAnalyzer(AnalysisLanguage.English, stem: false));
+        for (int id = 0; id < documents.Length; id++)
+        {
+            index.Add(Id(id), Text(string.Join(' ', documents[id])));
+        }
+
+        for (int trial = 0; trial < 80; trial++)
+        {
+            string[] query = trial % 2 == 0 ? Draw(random.Next(1, 8)) : documents[trial % documents.Length][3..8];
+            // "the" imposes no lexical constraint. For every possible alignment, compare each
+            // other word at its original relative position, ignoring leading and trailing gaps.
+            var constraints = query.Select((word, offset) => (word, offset)).Where(item => item.word != "the").ToArray();
+            var expected = documents.Select((words, id) => (words, id)).Where(document => constraints.Length > 0 &&
+                Enumerable.Range(0, document.words.Length).Any(start => constraints.All(item =>
+                {
+                    int position = start + item.offset - constraints[0].offset;
+                    return position < document.words.Length && item.word == document.words[position];
+                }))).Select(document => Id(document.id));
+            var actual = index.Search(string.Join(' ', query), documents.Length, LexicalMatch.Phrase);
+            Assert.Equal(expected, Ids(actual).Order(StringComparer.Ordinal));
+        }
+
+        string[] Draw(int count) => Enumerable.Range(0, count).Select(_ => vocabulary[random.Next(vocabulary.Length)]).ToArray();
+        static string Id(int id) => FormattableString.Invariant($"d-{id:D2}");
+    }
+
     [Theory]
     [InlineData(Bm25Variant.Bm25)]
     [InlineData(Bm25Variant.Bm25Plus)]

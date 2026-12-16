@@ -95,15 +95,51 @@ public sealed class DocumentationTests
         string[] words = source.Split(' ', StringSplitOptions.RemoveEmptyEntries);
         string[] prefix = ["dotnet", "run", "--project", "src/Fatia.Cli", "-c", "Release", "--"];
         Assert.Equal(prefix, words.Take(prefix.Length));
+        // Run the command itself against the assembly built by the test's project reference.
+        // This exercises the entry point without an SDK restore or nested build.
+        var (exitCode, output, error) = await RunCliAsync(words[prefix.Length..]);
+        Assert.True(exitCode == 0, error);
+        Assert.Empty(error);
+        return output;
+    }
+
+    [Fact]
+    public async Task InvalidCliInputExitsWithAnErrorAndNoReport()
+    {
+        // The help contract requires a depth value. A malformed command gets
+        // a single stderr line and status 2 at the actual executable entry point.
+        var (exitCode, output, error) = await RunCliAsync(["eval", "--depth"]);
+        Assert.Equal(2, exitCode);
+        Assert.Empty(output);
+        Assert.Equal(["Evaluation failed. Option '--depth' requires a value. Use 'fatia eval --help' for usage.", ""],
+            error.ReplaceLineEndings("\n").Split('\n'));
+    }
+
+    [Fact]
+    public async Task BaselineFailureKeepsTheMetricsAndExitsWithStatusOne()
+    {
+        // The lexical distractor ranks before both positives, giving MRR 1/2
+        // while the bundled baseline requires 1. This is a valid evaluation.
+        string baseline = Path.Combine(AppContext.BaseDirectory, "evaluation", "baseline.json");
+        var (exitCode, output, error) = await RunCliAsync(["eval", "--lexical-weight", "1", "--baseline", baseline]);
+        Assert.Equal(1, exitCode);
+        Assert.Contains("MRR               0.500000", output, StringComparison.Ordinal);
+        Assert.Contains("Baseline failed for MRR. Measured 0.5, required 1.", error, StringComparison.Ordinal);
+        Assert.DoesNotContain("Baseline passed.", output, StringComparison.Ordinal);
+    }
+
+    private static async Task<(int ExitCode, string Output, string Error)> RunCliAsync(string[] arguments)
+    {
         var startInfo = new ProcessStartInfo(Environment.GetEnvironmentVariable("DOTNET_HOST_PATH") ?? "dotnet")
         {
             UseShellExecute = false,
+            CreateNoWindow = true,
             RedirectStandardOutput = true,
             RedirectStandardError = true,
             WorkingDirectory = AppContext.BaseDirectory,
         };
         startInfo.ArgumentList.Add(Path.Combine(AppContext.BaseDirectory, "Fatia.Cli.dll"));
-        foreach (string argument in words[prefix.Length..])
+        foreach (string argument in arguments)
         {
             startInfo.ArgumentList.Add(argument);
         }
@@ -131,9 +167,7 @@ public sealed class DocumentationTests
             throw;
         }
 
-        Assert.True(process.ExitCode == 0, await error);
-        Assert.Empty(await error);
-        return await output;
+        return (process.ExitCode, await output, await error);
     }
 
     private static async Task<string> ReadOutputAsync(StreamReader stream, CancellationToken cancellationToken)

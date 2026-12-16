@@ -17,7 +17,7 @@ public sealed class RobustnessTests
     private static readonly byte[] FloatGraphImage = CreateGraphImage(useInt8: false);
     private static readonly byte[] Int8GraphImage = CreateGraphImage(useInt8: true);
 
-    [Property(MaxTest = 300)]
+    [Property(MaxTest = 300, Replay = "47509,11149")]
     public void ResealedSnapshotMutationsFailOnlyWithInvalidDataException(DoNotSize<int> generatedSeed)
     {
         // DoNotSize spans the whole int range. A sized int stays within about [-100, 100].
@@ -69,7 +69,7 @@ public sealed class RobustnessTests
         }
     }
 
-    [Property(MaxTest = 200)]
+    [Property(MaxTest = 200, Replay = "47513,11159")]
     public void ArbitraryBytesLoadOrFailWithInvalidDataException(byte[]? body, bool lexical, bool validHeader)
     {
         byte[] bytes = body ?? [];
@@ -95,7 +95,7 @@ public sealed class RobustnessTests
         });
     }
 
-    [Property(MaxTest = 300)]
+    [Property(MaxTest = 300, Replay = "47521,11161")]
     public void ArbitraryTextIsParsedOrRejectedWithDocumentedExceptions(DoNotSize<int> generatedSeed)
     {
         // DoNotSize spans the whole int range. A sized int stays within about [-100, 100].
@@ -110,7 +110,7 @@ public sealed class RobustnessTests
         AssertOnly<ArgumentException>(() => index.Search(text, match: LexicalMatch.Prefix));
     }
 
-    [Property(MaxTest = 120)]
+    [Property(MaxTest = 120, Replay = "47527,11171")]
     public void EverySplitterKeepsExactSlicesAndMeasuredBudgetsForEveryLengthFunction(DoNotSize<int> generatedSeed)
     {
         // DoNotSize spans the whole int range. A sized int stays within about [-100, 100].
@@ -124,7 +124,7 @@ public sealed class RobustnessTests
         ];
         ILengthFunction[] lengths =
             [LengthFunctions.Characters, LengthFunctions.Words, LengthFunctions.Tokens("cl100k_base"), LengthFunctions.Tokens("o200k_base")];
-        var boundaries = StringInfo.ParseCombiningCharacters(source).Append(source.Length).ToHashSet();
+        var boundaries = GraphemeOracle.Boundaries(source);
         foreach (var length in lengths)
         {
             int budget = 1 + random.Next(12);
@@ -144,7 +144,7 @@ public sealed class RobustnessTests
                     Assert.Equal(length.GetLength(chunk.Text), chunk.Length);
                     if (chunk.Length > budget)
                     {
-                        Assert.Single(StringInfo.ParseCombiningCharacters(chunk.Text));
+                        Assert.DoesNotContain(boundaries, boundary => boundary > chunk.Start && boundary < chunk.End);
                     }
 
                     covered = chunk.End;

@@ -1,6 +1,7 @@
 using System.Buffers.Binary;
 using System.Security.Cryptography;
 using System.Text;
+using Fatia.Vectors;
 
 namespace Fatia.Lexical;
 
@@ -54,8 +55,7 @@ public sealed partial class LexicalIndex
                 throw new InvalidDataException("The lexical index payload length is invalid.");
             }
 
-            byte[] payload = GC.AllocateUninitializedArray<byte>(size);
-            source.ReadExactly(payload);
+            var payload = SnapshotPayload.Read(source, size);
             Span<byte> expected = stackalloc byte[SHA256.HashSizeInBytes];
             source.ReadExactly(expected);
             Span<byte> actual = stackalloc byte[SHA256.HashSizeInBytes];
