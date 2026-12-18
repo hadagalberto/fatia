@@ -1,0 +1,145 @@
+name: Release
+
+# Publishes Fatia, Fatia.Vectors and Fatia.Extensions.AI to nuget.org when a v* tag is pushed.
+#
+# The tag must equal v<VersionPrefix> from src/Directory.Build.props, and CHANGELOG.md must have
+# a dated "## [x.y.z] — YYYY-MM-DD" section for it. The pack job builds, tests, packs and checks
+# that each package and its symbol package exist. The publish job pushes them with NuGet Trusted
+# Publishing: NuGet/login exchanges a GitHub OIDC token for a short-lived API key, so no NuGet
+# secret is stored. The nuget.org policy trusts this repository, this workflow file and the
+# "nuget" environment, which only v* tags can deploy to. The fatia CLI is not packaged.
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: read
+
+env:
+  DOTNET_NOLOGO: true
+  DOTNET_CLI_TELEMETRY_OPTOUT: true
+
+jobs:
+  pack:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Check tag, version and changelog
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          prefix="$(sed -n 's:.*<VersionPrefix>\(.*\)</VersionPrefix>.*:\1:p' src/Directory.Build.props)"
+          if [ -z "$prefix" ] || [ "$TAG" != "v$prefix" ]; then
+            echo "::error::Tag $TAG does not match VersionPrefix $prefix (expected v$prefix)" >&2
+            exit 1
+          fi
+          if ! grep -Eq "^## \[$prefix\] — [0-9]{4}-[0-9]{2}-[0-9]{2}$" CHANGELOG.md; then
+            echo "::error::CHANGELOG.md has no dated section for $prefix" >&2
+            exit 1
+          fi
+
+      - name: Restore
+        run: dotnet restore
+
+      - name: Build and analyze (warnings as errors)
+        run: dotnet build -warnaserror -c Release --no-restore
+
+      - name: Test
+        run: dotnet test -c Release --no-build
+
+      - name: Gate hybrid retrieval metrics
+        run: dotnet run --project src/Fatia.Cli -c Release --no-build -- eval --baseline data/evaluation/baseline.json
+
+      - name: Pack and check packages
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          version="${TAG#v}"
+          dotnet pack -c Release --no-build -warnaserror -o artifacts/packages
+          for id in Fatia Fatia.Vectors Fatia.Extensions.AI; do
+            for ext in nupkg snupkg; do
+              if [ ! -f "artifacts/packages/$id.$version.$ext" ]; then
+                echo "::error::Missing artifacts/packages/$id.$version.$ext" >&2
+                exit 1
+              fi
+            done
+          done
+          count=$(find artifacts/packages -maxdepth 1 -name '*.nupkg' | wc -l)
+          if [ "$count" -ne 3 ]; then
+            echo "::error::Expected 3 packages, found $count" >&2
+            ls artifacts/packages >&2
+            exit 1
+          fi
+
+      - name: Upload packages
+        uses: actions/upload-artifact@v4
+        with:
+          name: fatia-packages
+          path: |
+            artifacts/packages/*.nupkg
+            artifacts/packages/*.snupkg
+          if-no-files-found: error
+
+  publish:
+    needs: pack
+    runs-on: ubuntu-latest
+    environment: nuget
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - name: Download packages
+        uses: actions/download-artifact@v4
+        with:
+          name: fatia-packages
+          path: artifacts
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Log in to nuget.org (Trusted Publishing)
+        id: login
+        uses: NuGet/login@v1
+        with:
+          user: hadagalberto
+
+      # Pushing a .nupkg also pushes the matching .snupkg. --skip-duplicate reports every 409 as
+      # "already exists", including an ID that is reserved by or belongs to another owner, so a
+      # 409 only passes when that version can really be downloaded from nuget.org.
+      - name: Push to NuGet.org
+        env:
+          NUGET_API_KEY: ${{ steps.login.outputs.NUGET_API_KEY }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          version="${TAG#v}"
+          failed=0
+          for package in artifacts/*.nupkg; do
+            id=$(basename "$package" ".$version.nupkg")
+            if ! output=$(dotnet nuget push "$package" --api-key "$NUGET_API_KEY" --source https://api.nuget.org/v3/index.json --skip-duplicate 2>&1); then
+              echo "$output"
+              exit 1
+            fi
+            echo "$output"
+            if printf '%s' "$output" | grep -q 'Conflict'; then
+              lower=$(printf '%s' "$id" | tr '[:upper:]' '[:lower:]')
+              if curl -sf -o /dev/null "https://api.nuget.org/v3-flatcontainer/$lower/$version/$lower.$version.nupkg"; then
+                echo "$id $version is already on nuget.org"
+              else
+                echo "::error::nuget.org answered 409 for $id $version, but that version is not on nuget.org: the ID is reserved or owned by another account (or the version is still being validated)" >&2
+                failed=1
+              fi
+            fi
+          done
+          exit "$failed"

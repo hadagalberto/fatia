@@ -4,7 +4,7 @@
 
 Retrieval quality in RAG is mostly decided by two unglamorous steps: how documents are cut into chunks and how candidates are retrieved and fused. .NET has vector-store abstractions but no solid, measured library for these steps. `Fatia` provides offset-exact chunkers, a BM25 lexical index with real Portuguese and English analysis, exact and approximate (HNSW) vector search, hybrid fusion, and IR evaluation metrics, all in pure .NET with no native dependencies.
 
-Packages: `Fatia` (chunking + analysis + BM25 + fusion + metrics), `Fatia.Vectors` (exact SIMD search + HNSW), `Fatia.Extensions.AI` (embedding via `IEmbeddingGenerator`, `Microsoft.Extensions.VectorData` adapter), CLI `fatia` (not published).
+Packages: `Fatia` (chunking + analysis + BM25 + fusion + metrics), `Fatia.Vectors` (exact SIMD search + HNSW), `Fatia.Extensions.AI` (embedding via `IEmbeddingGenerator`, `Microsoft.Extensions.VectorData` adapter), CLI `fatia` (a repository tool run with `dotnet run`, not packaged). The three libraries are published to NuGet only by the release workflow on a `v*` tag (owner decision, 2026-12; this replaces the original "nothing published" rule).
 
 ## Chunking
 
@@ -85,6 +85,6 @@ VectorData retrieval checks cancellation after copying and projecting a result s
 - Benchmarks (BenchmarkDotNet, opt-in): chunking MB/s, indexing docs/s, query latency, HNSW build and QPS vs recall; results in docs.
 - CI (GitHub Actions) runs on pushes, pull requests, and manual dispatch. Linux, Windows, and macOS run the build, format check, tests, coverage and evaluation gates, and pack to artifacts. Linux also runs the AOT smoke test. Jobs cache NuGet dependencies by platform and project inputs.
 - Docs: README (en) + README.pt-BR.md; docs per area (chunkers with examples of output, analyzers/stemmers, BM25 math, HNSW parameters and recall curves, fusion, evaluation), limitations, CONTRIBUTING, CHANGELOG. Tests compile and run every C# example and exercise the documented evaluation CLI examples against the built executable.
-- Only synthetic or permissively licensed data (cite licence) in the repo. Nothing published to NuGet; release workflow only via `workflow_dispatch`, dry run by default.
+- Only synthetic or permissively licensed data (cite licence) in the repo. Packages reach NuGet only through `.github/workflows/release.yml` on a `v*` tag equal to `v<VersionPrefix>`, with NuGet Trusted Publishing and no stored API key; the manual pack workflow stays a dry run by default.
 
 Milestone 5 applies the 90% line coverage floor to each library and the CLI so a combined total cannot hide a weakly tested assembly. PublicApiAnalyzers treats the initial library signatures as the compatibility reference. The Linux x64 smoke job builds and executes a Native AOT application to exercise the tokenizer's data lookup, embedded resources, retrieval, and interpreted VectorData filters. The benchmark project uses an opt-in in-process BenchmarkDotNet job to measure the workloads without benchmark child processes. The manual pack workflow retains Actions artifacts only when explicitly requested. The [validation guide](docs/validation.md) and [benchmark report](docs/benchmarks.md) define the checks and workloads.

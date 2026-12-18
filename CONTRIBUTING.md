@@ -27,4 +27,4 @@ See the validation guide for the per-assembly coverage gate, Linux Native AOT sm
 | `data/evaluation` and `scripts` | Synthetic evaluation corpus, baseline, and data generator |
 | `docs` | User guides, validation, benchmarks, and known limitations |
 
-Start from `SPEC.md` for scope and design and `AGENTS.md` for test and repository rules. Add regression tests with independently derived expectations, use synthetic inputs, and keep line endings LF. Update the guide when an example or option changes and record user-facing changes under **Unreleased** in the changelog. [Specification](SPEC.md), [repository rules](AGENTS.md), [changelog](CHANGELOG.md)
+Start from `SPEC.md` for scope and design and `AGENTS.md` for test and repository rules. Add regression tests with independently derived expectations, use synthetic inputs, and keep line endings LF. Update the guide when an example or option changes and record user-facing changes under **Unreleased** in the changelog. Packages reach NuGet only through the release workflow when the owner pushes a `v*` tag. Do not push packages by hand. [Specification](SPEC.md), [repository rules](AGENTS.md), [changelog](CHANGELOG.md)
