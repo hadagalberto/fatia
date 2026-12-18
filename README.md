@@ -52,3 +52,7 @@ foreach (var chunk in chunks)
 See the [contributor guide](CONTRIBUTING.md) for setup and checks, [benchmark results](docs/benchmarks.md), [known limitations](docs/limitations.md), and [changelog](CHANGELOG.md).
 
 [Leia em português](README.pt-BR.md).
+
+## License
+
+MIT. See [LICENSE](LICENSE).

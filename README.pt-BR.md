@@ -52,3 +52,7 @@ Tudo certo?
 Consulte o [guia de contribuição](CONTRIBUTING.md) para configurar o ambiente e rodar as verificações, os [benchmarks](docs/benchmarks.md), as [limitações conhecidas](docs/limitations.md) e o [histórico de mudanças](CHANGELOG.md).
 
 [Read in English](README.md).
+
+## Licença
+
+MIT. Veja [LICENSE](LICENSE).
