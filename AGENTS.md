@@ -11,6 +11,6 @@ These rules apply to any coding agent working in this repository.
 - Only synthetic data. No real people's personal data in fixtures, docs or tests.
 - Build, type check, lint and tests must be clean, with warnings treated as errors.
 - Line endings are LF (`.gitattributes`). Code must work on Linux, Windows and macOS.
-- Nothing is published: no package registry uploads, tags, releases or deploys. Release workflows run only through `workflow_dispatch` and default to a dry run.
+- Do not publish by hand: no manual package registry uploads, tags, releases or deploys. The `Fatia`, `Fatia.Vectors` and `Fatia.Extensions.AI` packages reach NuGet only through `.github/workflows/release.yml` when the owner pushes a `v*` tag (owner decision, 2026-12).
 - Do not add Dependabot or other bots that open pull requests.
 - Do not use Docker.

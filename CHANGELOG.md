@@ -1,6 +1,14 @@
 # Changelog
 
-## Unreleased
+## [Unreleased]
+
+## [0.1.0] — 2026-12-18
+
+First release published on NuGet: `Fatia`, `Fatia.Vectors`, and `Fatia.Extensions.AI`. The `fatia` evaluation CLI stays a repository tool and is not packaged.
+
+- Added the `release.yml` workflow. On a `v*` tag equal to `v<VersionPrefix>` with a dated changelog section, it builds, tests, runs the evaluation baseline, packs, and checks the three packages and their symbol packages. It then pushes them with NuGet Trusted Publishing (GitHub OIDC, no stored API key) from the `nuget` environment, which only `v*` tags can deploy to. A 409 from nuget.org passes only when that version can be downloaded from nuget.org, so a reserved ID does not pass as "already exists".
+- Set the package version to 0.1.0 and added the project URL to the package metadata.
+- The READMEs install from NuGet and show NuGet badges. SPEC, AGENTS, and the validation guide replace the "nothing is published" rule with publishing only through the release workflow, on the owner's decision.
 
 - Identify invalid evaluation options, input files, dataset rows, and judgment IDs in CLI errors. Reserve standard output for valid evaluations, including runs that miss a baseline floor.
 - Added a contributor guide, corrected the chunking and packaging docs, and verified evaluation help and executable exit statuses in tests.
